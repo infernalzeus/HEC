@@ -37,6 +37,6 @@ Everything stays on your computer in a folder called `Home Entertainment Center`
 | `test_review.py` | Tests: `python -m unittest test_review` |
 | `site/` | The web page, and the data and stand-in server of the demo. `python site/build.py` writes `docs/` |
 | `docs/` | What GitHub Pages shows |
-| `installer/` | Makes the downloads. A tag such as `v1.0.0` builds, tries and publishes all of them. `mac.command`: double-click on a Mac to make the Mac file there |
+| `installer/` | Makes the downloads. Nothing is built by itself: `gh workflow run Installers --ref v1.2.3` makes the Windows, Intel Mac and Linux files, and `mac.command`, double-clicked on a Mac, makes the file for that Mac |
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. The Oxanium font is under the SIL Open Font License (`fonts/OFL.txt`).

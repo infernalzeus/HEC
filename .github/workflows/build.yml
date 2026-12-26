@@ -1,10 +1,8 @@
-# Makes HEC for Windows, Mac and Linux and tries each one out. A tag such as v1.0.0 also puts them on the Releases page,
-# under the names the web page links to.
+# Runs only when started by hand on a release tag: gh workflow run Installers --ref v1.2.3
+# It makes and tries the Windows, Intel Mac and Linux files. The Apple chip Mac file comes from installer/mac.command on a Mac.
 name: Installers
 on:
   workflow_dispatch:
-  push:
-    tags: ['v*']
 permissions:
   contents: write
 jobs:
@@ -14,11 +12,9 @@ jobs:
       matrix:
         include:
           - {os: windows-latest, file: HEC-Setup.exe}
-          - {os: macos-latest, file: HEC-Mac-Apple-chip.dmg, may_wait: true}   # GitHub often has none free; installer/mac.command makes it instead
           - {os: macos-15-intel, file: HEC-Mac-Intel.dmg}
           - {os: ubuntu-22.04, file: HEC-Linux.tar.gz}
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.may_wait || false }}
     env:
       GH_TOKEN: ${{ github.token }}
       FILE: ${{ matrix.file }}
