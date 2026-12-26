@@ -30,7 +30,7 @@ jobs:
       - run: python -m unittest test_review
       - if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
-        run: python -c "import os, shelf; assert os.environ['GITHUB_REF_NAME'] == 'v' + shelf.RELEASE, 'the tag and RELEASE in shelf.py differ'"
+        run: python -c "import os, shelf; assert os.environ['GITHUB_REF_NAME'] == 'v' + shelf.APP_VERSION, 'the tag and APP_VERSION in shelf.py differ'"
       - if: runner.os == 'Windows'
         shell: cmd
         run: installer\build.cmd

@@ -26,7 +26,7 @@ ROOT = Path(sys._MEIPASS) if INSTALLED else Path(__file__).resolve().parent
 NAME = 'Home Entertainment Center'
 # An installed copy keeps your lists outside the program folder, so an update or a removal never touches them.
 OS = 'win' if os.name == 'nt' else 'mac' if sys.platform == 'darwin' else 'linux'
-RELEASE = '1.2.2'   # the version people see in Settings; a release tag must carry the same number
+APP_VERSION = '1.2.3'   # the version people see in Settings; a release tag must carry the same number
 
 
 def data_folder():
@@ -2139,7 +2139,7 @@ class App:
     def state(self):
         with LOCK:
             films, videos, groups = library()
-            return dict(server=True, api=9, os=OS, release=RELEASE, kept=self.kept, missing=missing_files(), generated=now(), version=self.version, movies=films, videos=videos, groups=groups,
+            return dict(server=True, api=9, os=OS, release=APP_VERSION, kept=self.kept, missing=missing_files(), generated=now(), version=self.version, movies=films, videos=videos, groups=groups,
                         media=self.media, ffmpeg=have_ffmpeg(), unread=unread(), checked=self.checked.is_set(),
                         sources=self.sources(), lists=read('lists.json', {'films': {}, 'wishes': []}),
                         keys=key_status(),

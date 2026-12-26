@@ -1,4 +1,5 @@
 """Regression tests using only temporary media names and local snapshots."""
+import json
 import tempfile
 import time
 import unittest
@@ -9,6 +10,11 @@ import shelf
 
 
 class ReviewTests(unittest.TestCase):
+    def test_what_the_page_gets_can_be_sent(self):
+        """The version is plain text such as 1.2.0, never something the page cannot receive."""
+        sent = json.loads(json.dumps({'release': shelf.APP_VERSION}))
+        self.assertRegex(sent['release'], r'^\d+\.\d+\.\d+$')
+
     def test_mixed_folder_and_disconnected_snapshot(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

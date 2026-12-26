@@ -3,7 +3,7 @@ import json, re, shutil
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; DOCS = ROOT / 'docs'; DEMO = DOCS / 'demo'
 app, data = (ROOT / 'index.html').read_text('utf8'), (ROOT / 'site/demo.json').read_text('utf8')
-data = json.dumps({**json.loads(data), 'release': re.search(r"^RELEASE = '([\d.]+)'", (ROOT / 'shelf.py').read_text('utf8'), re.M)[1]}, ensure_ascii=False)
+data = json.dumps({**json.loads(data), 'release': re.search(r"^APP_VERSION = '([\d.]+)'", (ROOT / 'shelf.py').read_text('utf8'), re.M)[1]}, ensure_ascii=False)
 js = (ROOT / 'site/demo.js').read_text('utf8').replace('/*DEMO*/null', data.replace('<', r'\u003c'), 1)
 def once(text, a, b):
     assert a in text, a

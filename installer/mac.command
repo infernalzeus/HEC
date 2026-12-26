@@ -17,7 +17,7 @@ python installer/smoke.py dist/HEC.app/Contents/MacOS/HEC
 file=HEC-Mac-Intel.dmg; [ "$(uname -m)" = arm64 ] && file=HEC-Mac-Apple-chip.dmg
 rm -rf out image; mkdir -p out image; cp -R dist/HEC.app image/; ln -s /Applications image/Applications
 hdiutil create -volname HEC -srcfolder image -ov -format UDZO "out/$file"
-tag=v$(python -c 'import shelf; print(shelf.RELEASE)')
+tag=v$(python -c 'import shelf; print(shelf.APP_VERSION)')
 echo; echo "Made out/$file for $tag."
 if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
   read -r -p "Add it to the public download page? Type yes: " ok
