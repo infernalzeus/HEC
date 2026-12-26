@@ -26,8 +26,6 @@ jobs:
           & $iscc "/DVersion=$v" installer\HEC.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           (Get-FileHash out\HEC-Setup.exe).Hash
-      - uses: actions/upload-artifact@v4
-        with: {name: HEC-Setup, path: out/HEC-Setup.exe}
       - if: startsWith(github.ref, 'refs/tags/v')
         run: gh release create "$env:GITHUB_REF_NAME" out/HEC-Setup.exe --title "HEC $env:GITHUB_REF_NAME" --generate-notes
         env: {GH_TOKEN: '${{ github.token }}'}

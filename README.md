@@ -24,7 +24,7 @@ Lengths and thumbnails need [ffmpeg](https://ffmpeg.org/download.html) on your P
 Everything stays in `%LOCALAPPDATA%\Home Entertainment Center`, outside the program, so updates don't touch it. HEC contacts TMDB, OMDb and YouTube only with the keys you add, and Google Fonts when you look at or choose another font.
 
 ## From source
-`pip install -r requirements.txt`, then `python shelf.py --serve`. Data then goes into `private/`, which Git ignores.
+`pip install -r requirements.txt`, then `Browse.cmd` (or `python shelf.py --serve`). Data then goes into `private/`, which Git ignores.
 
 | Path | What |
 |---|---|
