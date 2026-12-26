@@ -3,12 +3,13 @@ import json, re, shutil
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; DOCS = ROOT / 'docs'; DEMO = DOCS / 'demo'
 app, data = (ROOT / 'index.html').read_text('utf8'), (ROOT / 'site/demo.json').read_text('utf8')
+data = json.dumps({**json.loads(data), 'release': re.search(r"^RELEASE = '([\d.]+)'", (ROOT / 'shelf.py').read_text('utf8'), re.M)[1]}, ensure_ascii=False)
 js = (ROOT / 'site/demo.js').read_text('utf8').replace('/*DEMO*/null', data.replace('<', r'\u003c'), 1)
 def once(text, a, b):
     assert a in text, a
     return text.replace(a, b, 1)
 pill = '''<style>.demo-pill{position:fixed;left:12px;bottom:12px;z-index:40;display:flex;gap:10px;align-items:center;padding:8px 8px 8px 14px;border-radius:99px;background:#0b1016ee;border:1px solid #ffffff2b;color:#c6d0da;font-size:13px;line-height:1.2}
-.demo-pill a{color:#06121f;background:#9fd0ff;border-radius:99px;padding:7px 13px;font-weight:700;text-decoration:none}@media print{.demo-pill{display:none}}</style>
+.demo-pill a{color:#06121f;background:#9fd0ff;border-radius:99px;padding:7px 13px;font-weight:700;text-decoration:none}body:has(#drawer) .demo-pill{display:none}@media print{.demo-pill{display:none}}</style>
 <div class="demo-pill"><span>Demo with invented films</span><a href="../">Get HEC</a></div>
 '''
 page = once(app, 'const BOOT = /*DATA*/null', 'const BOOT = window.HEC_DEMO')

@@ -14,10 +14,11 @@ jobs:
       matrix:
         include:
           - {os: windows-latest, file: HEC-Setup.exe}
-          - {os: macos-latest, file: HEC-Mac-Apple-chip.dmg}
+          - {os: macos-latest, file: HEC-Mac-Apple-chip.dmg, may_wait: true}   # GitHub often has none free; installer/mac.command makes it instead
           - {os: macos-15-intel, file: HEC-Mac-Intel.dmg}
           - {os: ubuntu-22.04, file: HEC-Linux.tar.gz}
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.may_wait || false }}
     env:
       GH_TOKEN: ${{ github.token }}
       FILE: ${{ matrix.file }}
@@ -27,6 +28,9 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install pyinstaller==6.22.3 -r requirements.txt
       - run: python -m unittest test_review
+      - if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: python -c "import os, shelf; assert os.environ['GITHUB_REF_NAME'] == 'v' + shelf.RELEASE, 'the tag and RELEASE in shelf.py differ'"
       - if: runner.os == 'Windows'
         shell: cmd
         run: installer\build.cmd
@@ -64,4 +68,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - run: gh release edit "$GITHUB_REF_NAME" --latest
+      - run: |
+          n=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets | length')
+          if [ "$n" = 4 ]; then gh release edit "$GITHUB_REF_NAME" --latest; else echo "::warning::$n of 4 files. The download stays at the version before until installer/mac.command adds the missing one."; fi
