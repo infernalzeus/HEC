@@ -25,7 +25,20 @@ INSTALLED = getattr(sys, 'frozen', False)   # True in the program made by the in
 ROOT = Path(sys._MEIPASS) if INSTALLED else Path(__file__).resolve().parent
 NAME = 'Home Entertainment Center'
 # An installed copy keeps your lists outside the program folder, so an update or a removal never touches them.
-P = Path(os.environ.get('HEC_PRIVATE') or (Path(os.environ['LOCALAPPDATA']) / NAME if INSTALLED else ROOT / 'private'))
+OS = 'win' if os.name == 'nt' else 'mac' if sys.platform == 'darwin' else 'linux'
+
+
+def data_folder():
+    if OS == 'win':
+        return Path(os.environ['LOCALAPPDATA']) / NAME
+    if OS == 'mac':
+        return Path.home() / 'Library' / 'Application Support' / NAME
+    return Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local' / 'share') / NAME
+
+
+P = Path(os.environ.get('HEC_PRIVATE') or (data_folder() if INSTALLED else ROOT / 'private'))
+if OS == 'mac':   # a program started from Finder does not know where Homebrew puts ffmpeg
+    os.environ['PATH'] = os.environ.get('PATH', '') + ':/opt/homebrew/bin:/usr/local/bin'
 ART = P / 'art'
 TMDB = os.environ.get('HEC_TMDB_BASE', 'https://api.themoviedb.org/3/')
 TMDB_IMG = os.environ.get('HEC_TMDB_IMG', 'https://image.tmdb.org/t/p/')
@@ -137,9 +150,45 @@ def load_keys():
 
 # ---------- drives ----------
 
+VOLUMES = {}   # mounted folder -> (device, (id, name)), so the system is asked once per drive
+
+
+def mounted(root):
+    """The lasting id and the name of a drive on a Mac or on Linux."""
+    try:
+        device = os.stat(root).st_dev
+    except OSError:
+        return None, ''
+    if VOLUMES.get(root, (None,))[0] != device:
+        name, number = Path(root).name or 'Computer', ''
+        try:
+            if OS == 'mac':
+                import plistlib
+                info = plistlib.loads(subprocess.run(['diskutil', 'info', '-plist', root], capture_output=True, timeout=20).stdout)
+                number, name = info.get('VolumeUUID', ''), info.get('VolumeName') or name
+            else:
+                got = subprocess.run(['findmnt', '-no', 'UUID', '--target', root], capture_output=True, text=True, timeout=20).stdout.split()
+                number = got[0] if got else ''
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+        VOLUMES[root] = device, (re.sub(r'[^A-Za-z0-9-]', '', number) or 'NAME-' + re.sub(r'[^A-Za-z0-9]+', '-', name), name)
+    return VOLUMES[root][1]
+
+
+def mount_points():
+    """Where a Mac or Linux shows its other drives."""
+    if OS == 'mac':
+        places = [p for p in Path('/Volumes').glob('*') if not p.is_symlink()]
+    else:
+        places = [*Path('/media').glob('*'), *Path('/media').glob('*/*'), *Path('/run/media').glob('*/*'), *Path('/mnt').glob('*')]
+    return [p for p in places if os.path.ismount(p)]
+
+
 def volume(root):
     if os.environ.get('HEC_DRIVES'):  # tests only, see drives()
         return next(((k, 'Test ' + k) for k, v in json.loads(os.environ['HEC_DRIVES']).items() if Path(root) == Path(v)), (None, ''))
+    if OS != 'win':
+        return mounted(str(root))
     serial, name = ctypes.c_ulong(), ctypes.create_unicode_buffer(261)
     if ctypes.windll.kernel32.GetVolumeInformationW(str(root), name, 261, ctypes.byref(serial), None, None, None, 0):
         return '%08X' % serial.value, name.value
@@ -149,6 +198,13 @@ def volume(root):
 def drives():
     if os.environ.get('HEC_DRIVES'):  # tests only: {"SERIAL": "C:/some/temp/folder"} stands in for plugged-in drives
         return {k: dict(serial=k, letter='T:', root=v, label='Test ' + k) for k, v in json.loads(os.environ['HEC_DRIVES']).items()}
+    if OS != 'win':   # your own folder, then every other drive
+        out = {'HOME': dict(serial='HOME', letter='', root=str(Path.home()), label='Home folder')}
+        for p in mount_points():
+            number, label = mounted(str(p))
+            if number:
+                out[number] = dict(serial=number, letter='', root=str(p), label=label)
+        return out
     out = {}
     for d in os.listdrives():
         serial, label = volume(d)
@@ -418,7 +474,8 @@ def listing(folder):
     with os.scandir(folder) as it:
         for e in it:
             if not e.is_dir():
-                files.append(e)
+                if not e.name.startswith('._'):   # a Mac leaves these beside the real files on other drives
+                    files.append(e)
             elif e.name.startswith(('$', '.')) or e.name.lower() in SKIP_DIRS or e.is_junction() or e.is_symlink():
                 left.append(e.name)
             else:
@@ -491,6 +548,17 @@ def scan(src, live, seen=None, progress=lambda n: None, stop=lambda: False):
 # ---------- inside the video files (length, embedded details, thumbnails) ----------
 
 QUIET = getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0)
+
+
+def open_path(path, show=False):
+    """Open a file or folder with the system's own program, or show it in its folder."""
+    if OS == 'win':
+        subprocess.Popen(['explorer', '/select,', str(path)]) if show else os.startfile(path)
+    elif OS == 'mac':
+        subprocess.Popen(['open', *(['-R'] if show else []), str(path)])
+    else:
+        env = {k: v for k, v in os.environ.items() if k != 'LD_LIBRARY_PATH'}   # the installed program's own libraries are not for others
+        subprocess.Popen(['xdg-open', str(path.parent if show else path)], env=env)
 
 
 def have_ffmpeg():
@@ -655,7 +723,7 @@ def plan_moves(ids, live=None):
         a, b = source_root(src, live) if src else None, source_root(home, live) if home else None
         out.append(dict(id=r['id'], kind=kind, title=r.get('group') or r['title'], GB=r['GB'], file=r['file'],
                         source=src and src['label'], to=home and home['label'], rel=rel.as_posix(),
-                        src_path=str(a / r['folder'] / r['file']) if a else '', src_root=str(a) if a else '', dst_path=str(b / rel) if b else '',
+                        src_path=str(a / r['folder'] / r['file']) if a else '', src_root=str(a) if a else '', dst_path=str(b / rel) if b else '', dst_root=str(b) if b else '',
                         home=home and home['id']))
     need = {k for k, *_ in items}
     for k in need:
@@ -668,7 +736,7 @@ def plan_moves(ids, live=None):
     free = {}
     for x in out:
         if x['dst_path']:
-            root = Path(x['dst_path']).anchor
+            root = x['dst_root']
             free.setdefault(root, shutil.disk_usage(root).free / 1e9)
     gb = sum(x['GB'] for x in out)
     if free and gb > min(free.values()) - 1:
@@ -1343,6 +1411,175 @@ def enrich(rows, mode='new', progress=lambda *a: None, shows=(), stop=lambda: Fa
     return done, len(failed), paused[0] if paused else ''
 
 
+# ---------- what is missing ----------
+# TMDB says which films belong to a series and which episodes a show has. That is kept in gaps.json; what you own is
+# compared with it each time, so a scan updates the page without asking TMDB again.
+
+GAPS = 'gaps.json'
+SAGAS = {'Marvel': dict(folder='marvel', keyword=180547, series={   # TMDB collection -> a folder name to suggest
+    131292: 'Iron Man', 131296: 'Thor', 131295: 'Captain America', 86311: 'Avengers', 284433: 'Guardians of the Galaxy', 422834: 'Ant-Man',
+    618529: 'Doctor Strange', 529892: 'Black Panther', 623911: 'Captain Marvel',
+    531241: 'Spider-Man (Tom Holland)', 556: 'Spider-Man (Tobey Maguire)', 125574: 'Spider-Man (Andrew Garfield)', 573436: 'Spider-Man (Spider-Verse)',
+    558216: 'Venom', 448150: 'Deadpool', 748: 'X-Men', 453993: 'Wolverine', 9744: 'Fantastic Four', 735: 'Blade', 90306: 'Ghost Rider'})}
+
+
+def look_up_gaps(progress=lambda *a: None, stop=lambda: False):
+    """Ask TMDB about the series your films belong to, the sagas above, and the shows in your Library."""
+    with LOCK:
+        films, _, groups = library()
+        old = read(GAPS, {})
+    of_film = {k: v for k, v in old.get('of_film', {}).items()}   # one film of a series -> the series' number, which never changes
+    out = dict(of_film=of_film, series=dict(old.get('series', {})), shows=dict(old.get('shows', {})), singles=dict(old.get('singles', {})))
+    fatal, failed = [], []
+    first = {}
+    for m in films:
+        if m.get('collection') and m.get('tmdb_id'):
+            first.setdefault(m['collection'], str(m['tmdb_id']))
+    jobs = [('film', name, mid) for name, mid in first.items()]
+    jobs += [('series', name, cid) for saga in SAGAS.values() for cid, name in saga['series'].items()]
+    jobs += [('singles', name, saga['keyword']) for name, saga in SAGAS.items()]
+    jobs += [('show', g['name'], g['tmdb_id']) for g in groups if g['tv'] and g.get('tmdb_id') and not g['review'] and g['kind'] == 'show']
+
+    def series(cid):
+        c = tmdb_get(f'collection/{cid}')
+        out['series'][str(cid)] = dict(name=c.get('name', ''), parts=[[p['id'], p.get('title') or '', p.get('release_date') or ''] for p in c.get('parts', [])])
+
+    def one(job):
+        what, name, number = job
+        if fatal or stop():
+            return name
+        try:
+            if what == 'film':
+                if number not in of_film:
+                    of_film[number] = ((tmdb_get(f'movie/{number}').get('belongs_to_collection') or {}).get('id')) or 0
+                if of_film[number]:
+                    series(of_film[number])
+            elif what == 'series':
+                series(number)
+            elif what == 'singles':   # films of the saga that belong to no series; shorts and making-ofs are left out
+                got, page, pages = [], 1, 1
+                while page <= pages and page <= 10:
+                    d = tmdb_get('discover/movie', with_keywords=number, without_genres=99, sort_by='primary_release_date.asc', page=page, **{'with_runtime.gte': 70})
+                    got += [[p['id'], p.get('title') or '', p.get('release_date') or ''] for p in d.get('results', [])]
+                    page, pages = page + 1, d.get('total_pages', 1)
+                out['singles'][name] = got
+            else:
+                t = tmdb_get(f'tv/{number}')
+                ep = lambda e: e and [e.get('season_number'), e.get('episode_number'), e.get('air_date') or '', e.get('name') or '']
+                out['shows'][str(number)] = dict(state=t.get('status') or '', last=ep(t.get('last_episode_to_air')), next=ep(t.get('next_episode_to_air')),
+                                                 seasons={str(s['season_number']): [s.get('episode_count') or 0, s.get('air_date') or ''] for s in t.get('seasons', []) if s.get('season_number')})
+        except KeyProblem as e:
+            fatal.append(e)
+        except (OSError, ValueError, KeyError) as e:
+            failed.append(name)
+            print('missing films: look-up failed for', name, e)
+        return name
+
+    with ThreadPoolExecutor(4) as pool:
+        for i, name in enumerate(pool.map(one, jobs)):
+            progress(i, len(jobs), name)
+    if fatal:
+        raise fatal[0]
+    out['checked'] = now()
+    with LOCK:
+        save(GAPS, out)
+    return len(jobs), len(failed)
+
+
+def season_gaps(have, files, known):
+    """What is missing of one show: [(season, [episodes] or None for the whole season, how many)], or None when its files are numbered another way."""
+    last, out = known.get('last') or [0, 0, '', ''], []
+    for n, (count, aired) in sorted(known['seasons'].items(), key=lambda x: int(x[0])):
+        n = int(n)
+        total = 0 if n > last[0] else last[1] if n == last[0] else count
+        mine = have.get(n, set())
+        if mine and max(mine) > max(count, total):
+            return None
+        absent = [e for e in range(1, total + 1) if e not in mine
+                  and not any(re.search(rf'(?i)[-&+e]\s*0*{e}(?!\d)', re.sub(r'(?i)^.*?s\d+', '', f)) for x, f in files.get(n, {}).items() if 0 < e - x < 4)]   # a file can hold two or three episodes
+        if absent:
+            out.append((n, absent if mine else None, len(absent)))
+    return None if set(have) - {int(n) for n in known['seasons']} else out
+
+
+def gaps(films=None, videos=None, groups=None):
+    """Films missing from series you have started, and episodes missing from the shows in your Library."""
+    known = read(GAPS, {})
+    if not known.get('checked'):
+        return dict(checked='', series=[], shows=[])
+    if films is None:
+        films, videos, groups = library()
+    today, own = datetime.date.today().isoformat(), {}
+    for m in films:
+        if m.get('tmdb_id') and (m['tmdb_id'] not in own or not m['review']):
+            own[m['tmdb_id']] = m
+    parents = lambda m: [p for p in m['folder'].split('/') if p not in ('', '.')]
+    roots = {}   # saga -> the folder in your Library that is called like it
+    for name, saga in SAGAS.items():
+        for m in films:
+            path = parents(m)
+            at = next((i for i, p in enumerate(path) if p.lower().strip() == saga['folder']), None)
+            if at is not None and not m['review']:
+                roots[name] = path[:at + 1]
+                break
+    out, done = [], set()
+
+    def add(cid, title, parts, saga='', suggest=''):
+        mine = [own[p[0]] for p in parts if p[0] in own]
+        lost = [p for p in parts if p[0] not in own and p[1]]
+        gone, soon = [p for p in lost if p[2] and p[2] <= today], [p for p in lost if not p[2] or p[2] > today]
+        if not (gone or soon) or not (mine or saga):
+            return
+        kept, place, new = [m for m in mine if not m['review']], '', False
+        if saga and roots.get(saga):
+            inside = [parents(m)[:len(roots[saga]) + 1] for m in kept if parents(m)[:len(roots[saga])] == roots[saga] and len(parents(m)) > len(roots[saga]) + 1]
+            place, new = '/'.join(inside[0] if inside else roots[saga] + [suggest]), not inside
+        elif len(kept) > 1:
+            up = {'/'.join(parents(m)[:-1]) for m in kept}
+            here = up.pop() if len(up) == 1 else ''
+            same = {m['folder'] for m in kept}
+            here = same.pop() if len(same) == 1 else here   # all films of the series lie in one folder
+            place = here if here and set(norm(here.split('/')[-1]).split()) & (set(norm(title).split()) - {'the', 'collection', 'and', 'of'}) else ''
+        slim = lambda l: [dict(id=p[0], title=p[1], date=p[2]) for p in sorted(l, key=lambda p: p[2] or '9999')]
+        out.append(dict(key=str(cid), name=re.sub(r' Collection$', '', title), saga=saga, have=[m['id'] for m in sorted(mine, key=lambda m: m.get('released') or m['year'])],
+                        missing=slim(gone), soon=slim(soon), place=place, new=new, suggest=suggest))
+
+    for name, saga in SAGAS.items():
+        ids = {p[0] for c in saga['series'] for p in known['series'].get(str(c), {}).get('parts', [])}
+        singles = [p for p in known['singles'].get(name, []) if p[0] not in ids]
+        done |= {str(c) for c in saga['series']}
+        wanted = name in roots or sum(i in own for i in ids | {p[0] for p in singles}) > 2
+        for cid, suggest in saga['series'].items():
+            c = known['series'].get(str(cid))
+            if c:
+                add(cid, c['name'], c['parts'], name if wanted else '', suggest)
+        if wanted and singles:
+            add('singles-' + name, f'Other {name} films', singles, name, f'Other {name} films')
+    for cid, c in known['series'].items():
+        if cid not in done:
+            add(cid, c['name'], c['parts'])
+    shows, odd = [], 0
+    for g in groups:
+        k = known['shows'].get(str(g.get('tmdb_id')))
+        if not k or g['review'] or g['kind'] != 'show':
+            continue
+        have, files = {}, {}
+        for v in videos:
+            if v['gid'] == g['id'] and v['ep'] and not v['extra']:
+                have.setdefault(v['season'], set()).add(v['ep'])
+                files.setdefault(v['season'], {})[v['ep']] = v['file']
+        lost = season_gaps(have, files, k)
+        if lost is None:
+            odd += 1
+            lost = []
+        nxt = k['next'] if k.get('next') and (k['next'][2] or '9999') >= today else None
+        if lost or nxt:
+            fresh = bool(k.get('last') and k['last'][2] >= (datetime.date.today() - datetime.timedelta(60)).isoformat() and any(n == k['last'][0] for n, *_ in lost))
+            shows.append(dict(id=g['id'], missing=[dict(season=n, eps=e, count=c) for n, e, c in lost], next=nxt, fresh=fresh, last=k.get('last')))
+    out.sort(key=lambda s: (not s['saga'], -len(s['have']) if not s['saga'] else 0, not s['have'], s['name']))
+    return dict(checked=known['checked'], series=out, shows=sorted(shows, key=lambda s: (not s['fresh'], not s['missing'])), odd=odd)
+
+
 def channel_video(videos):
     """The YouTube link that speaks for a content folder: from the channel the folder is named after, else from the
     channel most of its videos come from. A folder that mixes channels has none."""
@@ -1680,6 +1917,7 @@ KEPT = [
     ('comments.sqlite', 'YouTube comments and replies'),
     ('sources.json', 'Your folders'),
     ('keys.json', 'Your API keys'),
+    ('gaps.json', 'Films in each series, and episodes of each show'),
     ('archive', 'Older versions of your lists and scans'),
     ('catalog.json', 'Titles and details, no videos'),
     ('Browse.html', 'Page that opens without the app'),
@@ -1895,11 +2133,11 @@ class App:
     def state(self):
         with LOCK:
             films, videos, groups = library()
-            return dict(server=True, api=9, kept=self.kept, missing=missing_files(), generated=now(), version=self.version, movies=films, videos=videos, groups=groups,
+            return dict(server=True, api=9, os=OS, kept=self.kept, missing=missing_files(), generated=now(), version=self.version, movies=films, videos=videos, groups=groups,
                         media=self.media, ffmpeg=have_ffmpeg(), unread=unread(), checked=self.checked.is_set(),
                         sources=self.sources(), lists=read('lists.json', {'films': {}, 'wishes': []}),
                         keys=key_status(),
-                        job=self.job, excel=self.excel)
+                        gaps=gaps(films, videos, groups), job=self.job, excel=self.excel)
 
     def sources(self):
         return source_status(self.live, self.scanning, self.errors, self.connected, self.found)
@@ -2016,6 +2254,31 @@ class App:
                 self.bump()
 
         self.background(work)
+        self.bump()
+
+    def run_gaps(self):
+        """Ask TMDB which films and episodes are missing. Only runs when asked."""
+        if self.job['running']:
+            raise ValueError('Another look-up is running. Wait for it or stop it first.')
+        if not tmdb_key():
+            raise KeyProblem('Add your TMDB key in Settings > API keys first.')
+        self.stop_details = False
+        self.job = dict(running=True, done=0, total=0, current='', message='Starting…', mode='gaps', where='')
+
+        def work():
+            try:
+                _, failed = look_up_gaps(lambda i, n, t: self.job.update(done=i, total=n, current=t, message=''), lambda: self.stop_details or self.stopping)
+                found = gaps()
+                films = sum(len(x['missing']) for x in found['series'] if x['have'])
+                self.job.update(running=False, message=f"{films} films missing from series you have started" + (f'. {failed} look-ups failed; try again later.' if failed else ''))
+            except KeyProblem as e:
+                self.job.update(running=False, message=str(e), error=True)
+            except Exception as e:  # report, never kill the server
+                self.job.update(running=False, message='Stopped: ' + str(e), error=True)
+            finally:
+                self.bump()
+
+        threading.Thread(target=work, daemon=True).start()
         self.bump()
 
     def watch(self):
@@ -2259,7 +2522,7 @@ class Handler(BaseHTTPRequestHandler):
                     except OSError:
                         pass
                     out.append(d)
-                return self.send(200, sorted(out, key=lambda d: d['letter']))
+                return self.send(200, sorted(out, key=lambda d: (d['letter'], d['serial'] != 'HOME', d['label'].lower())))
             if url.path == '/api/folders':
                 return self.send(200, self.folders(q.get('serial', ''), q.get('path', '')))
             return self.send(404, {'error': 'not found'})
@@ -2426,6 +2689,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/enrich':
             app.run_enrich(body.get('mode', 'new'), body.get('where', ''))
             return
+        if path == '/api/gaps':
+            app.run_gaps()
+            return
         if path == '/api/match':
             m = re.search(r'(\d+)', str(body.get('tmdb', '')))
             group = next((g for g in library()[2] if g['id'] == body['id']), None)
@@ -2438,11 +2704,11 @@ class Handler(BaseHTTPRequestHandler):
             app.bump()
             return {'ok': not app.excel, 'message': app.excel}
         if path == '/api/open-data':
-            os.startfile(P.resolve())
+            open_path(P.resolve())
             return
         if path == '/api/open-excel':
             app.excel = export_excel()
-            os.startfile((P / 'Movies.xlsx').resolve())
+            open_path((P / 'Movies.xlsx').resolve())
             return
         if path == '/api/moves/plan':
             return plan_moves([str(i) for i in body.get('ids', [])][:5000])
@@ -2464,9 +2730,9 @@ class Handler(BaseHTTPRequestHandler):
             if not target.is_file():
                 raise ValueError('File not found. Scan the drive again.')
             if body.get('action') == 'folder':
-                subprocess.Popen(['explorer', '/select,', str(target)])
+                open_path(target, show=True)
             else:
-                os.startfile(target)
+                open_path(target)
             return
         if path == '/api/quit':
             app.stopping = True
@@ -2477,7 +2743,7 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     # Windows lets two programs share a port when address reuse is on, so a second copy would mix with the first.
-    allow_reuse_address = False
+    allow_reuse_address = OS != 'win'   # elsewhere it only skips the wait after a restart
 
 
 def claim_port():
@@ -2547,6 +2813,10 @@ def serve():
 
 def main():
     args = sys.argv[1:]
+    if INSTALLED and OS == 'mac' and 'HEC_CHILD' not in os.environ:   # hand over and end, or a second click on the icon would do nothing
+        subprocess.Popen([sys.executable, *args], env={**os.environ, 'HEC_CHILD': '1', 'PYINSTALLER_RESET_ENVIRONMENT': '1'}, start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
     if '--serve' in args or INSTALLED:
         return serve()
     if '--review' in args:

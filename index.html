@@ -660,7 +660,8 @@ footer{padding:30px var(--pad) 50px;color:var(--dim);font-size:12px;border-top:1
   .page{padding-top:204px}.flows{padding-top:204px}
   .rows{margin-top:-60px}
 }
-@media (min-width:761px) and (max-width:1440px){.brand span{display:none}}
+@media (min-width:761px) and (max-width:1800px){.brand span{display:none}#top{column-gap:14px}#nav{gap:0}#nav button{padding:8px 8px;font-size:14px;letter-spacing:0}#nav button::after{left:8px;right:8px}#nav .split{margin:0 5px}#bucket button{padding:0 11px;font-size:13px}}
+@media (min-width:761px) and (max-width:1300px){#nav button{padding:8px 6px;font-size:13.5px}#nav button::after{left:6px;right:6px}.brand .logo{--w:84px}}
 @media (hover:none){.card .info{opacity:1;background:linear-gradient(#0000,#000000d0 60%)}.card .gen b,.card .gen i{opacity:0}.arrow{display:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.row{opacity:1;transform:none}html{scroll-behavior:auto}}
 .library-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:12px 0}
@@ -699,6 +700,12 @@ footer{padding:30px var(--pad) 50px;color:var(--dim);font-size:12px;border-top:1
 .pk-why{position:absolute;left:0;right:0;bottom:0;padding:34px 12px 10px;background:linear-gradient(#0000,#000e);font-size:13px;line-height:1.35}
 @keyframes pk-deal{from{opacity:0;transform:translate(-300px,120px) rotate(-24deg)}}
 @media(max-width:900px){.pk-night{grid-template-columns:minmax(0,1fr)}}
+.gapset{margin:0 0 30px}.gapset>header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-bottom:10px}.gapset h3{margin:0;font:700 20px var(--display)}.gapset header small{color:var(--muted);font-size:13.5px}
+.gapset .into{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;color:var(--muted);font-size:13px}.gapset .into b{color:var(--text);font-weight:600;overflow-wrap:anywhere}.gapset .into i{font-style:normal;color:var(--acc2)}
+.gaprow{display:flex;flex-wrap:wrap;gap:14px;--card:clamp(108px,10.5vw,148px)}.gaprow .card{width:var(--card)}
+.sleeve{width:var(--card,130px);aspect-ratio:2/3;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;padding:12px;border-radius:8px;border:1.5px dashed #ffffff4a;background:linear-gradient(160deg,#ffffff0d,#ffffff03);text-align:left}
+.sleeve b{font:700 14.5px/1.25 var(--display);color:var(--text);overflow-wrap:anywhere}.sleeve span{color:var(--muted);font-size:12.5px}.sleeve em{font:700 11px var(--display);letter-spacing:.07em;font-style:normal;color:#ffb36b;margin-bottom:auto}.sleeve.soon em{color:var(--acc2)}
+.sleeve button{align-self:flex-start;margin-top:4px;padding:4px 9px;border-radius:999px;box-shadow:inset 0 0 0 1px #ffffff30;color:var(--text);font-size:12px}.sleeve button:hover{background:#ffffff1c}.more .track>.sleeve{--card:clamp(110px,12vw,150px);flex:none}
 </style>
 </head>
 <body>
@@ -724,7 +731,7 @@ footer{padding:30px var(--pad) 50px;color:var(--dim);font-size:12px;border-top:1
 <script>
 'use strict'
 const BOOT = /*DATA*/null
-const SERVER = !!(BOOT && BOOT.server)
+const SERVER = !!(BOOT && BOOT.server), SEP = BOOT?.os && BOOT.os !== 'win' ? '/' : '\\', FILES = {mac: 'Finder', linux: 'your file manager'}[BOOT?.os] || 'File Explorer'
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const ICONS = {
@@ -741,7 +748,7 @@ const ICONS = {
 const ic = (n, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`
 
 let keptAt = null   // when a scan last carried marks over to renamed or replaced files
-let all = {movies: [], videos: [], groups: []}, missing = [], index = new Map(), media = {}, sources = [], lists = {films: {}, wishes: []}, keys = {tmdb: {}, omdb: {}, youtube: {}}, job = {}, excel = '', version = 0, generated = '', unread = {}, checked = false
+let all = {movies: [], videos: [], groups: []}, lacking = {checked: '', series: [], shows: []}, missing = [], index = new Map(), media = {}, sources = [], lists = {films: {}, wishes: []}, keys = {tmdb: {}, omdb: {}, youtube: {}}, job = {}, excel = '', version = 0, generated = '', unread = {}, checked = false
 /** Everything is in `all`. `movies`, `videos` and `groups` hold the side you are on: your Library, or the downloads in Review. */
 let bucket = 'library', movies = [], videos = [], groups = [], epsBy = new Map(), owned = new Map()
 /** A filter button pressed while it is on goes back to the choice before it, step by step, and in the end to the normal one. */
@@ -755,6 +762,7 @@ let heroTimer = null, saveTimer = null
 function load(data) {
   if (!data) return
   if (Array.isArray(data.missing)) missing = data.missing
+  if (data.gaps?.series) lacking = data.gaps
   for (const k of ['movies', 'videos', 'groups']) if (Array.isArray(data[k])) all[k] = data[k]
   if (data.movies || data.videos || data.groups) arrange()
   if (data.media) media = data.media
@@ -806,8 +814,8 @@ const driveName = s => s ? s.name || 'Drive ' + s.serial : 'Unknown drive'
 /** A Review folder is known by its own name; Library folders share a drive, so they go by the drive. */
 const placeName = s => !s ? 'the drive' : s.review ? `the drive with “${s.label}”` : driveName(s)
 function pathOf(m) {
-  const s = srcOf(m), tail = [s?.path, m.folder === '.' ? '' : m.folder].filter(Boolean).join('/').replaceAll('/', '\\')
-  return (s?.letter ? s.letter : `[${driveName(s)}]`) + '\\' + tail
+  const s = srcOf(m), tail = [s?.path, m.folder === '.' ? '' : m.folder].filter(Boolean).join('/').replaceAll('/', SEP)
+  return (s?.letter ? s.letter : `[${driveName(s)}]`) + SEP + tail
 }
 const when = iso => iso ? new Date(iso).toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : 'never'
 const size = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB'
@@ -1054,7 +1062,7 @@ function rowHTML(title, list, i, key, total) {
 
 // ---------- views ----------
 const VIEWS = [['home', 'Home'], ['films', 'Films'], ['shows', 'TV shows'], ['content', 'Content'], ['table', 'Table'], ['picker', 'Film picker']]
-const YOURS = [['mylist', 'My List'], ['watched', 'Watched'], ['wishlist', 'Wishlist']]
+const YOURS = [['mylist', 'My List'], ['watched', 'Watched'], ['wishlist', 'Wishlist'], ['missing', 'Missing']]
 const toDecide = () => [...all.movies, ...all.groups.filter(g => g.kind === 'show')].filter(m => isReview(m) && !decisionOf(m)).length
 function nav() {
   const n = toDecide(), tab = ([k, t]) => `<button data-view="${k}" class="${view === k && (!query || k === 'table') ? 'on' : ''}">${t}</button>`
@@ -1099,6 +1107,7 @@ function render() {
   else if (view === 'mylist') v.innerHTML = gridPage('My List', 'What you want to watch', [...sortFilms(all.movies.filter(m => st(m).status === 'Watchlist'), filt.sort), ...[...all.groups, ...all.videos].filter(m => st(m).status === 'Watchlist')], 'Nothing on your list yet. Open a film, show or video to add it.')
   else if (view === 'watched') v.innerHTML = gridPage('Watched', 'What you have seen', [...sortFilms(all.movies.filter(m => st(m).status === 'Watched'), filt.sort), ...all.groups.filter(g => g.kind === 'show' && episodesOf(g).some(v => st(v).status === 'Watched')), ...all.videos.filter(m => m.kind === 'content' && st(m).status === 'Watched')], 'Mark films, episodes and videos as watched from their own page or the table.')
   else if (view === 'wishlist') v.innerHTML = wishlist()
+  else if (view === 'missing') v.innerHTML = missingPage()
   observeRows(); wireRails(); watchMore()
   if (fresh && view !== 'lab') enter(v)
 }
@@ -1706,7 +1715,7 @@ function tableRow(m, cols) {
     title: () => `<button class="t" data-id="${esc(m.id)}" title="${esc(m.title)}">${esc(m.title)}</button>`,
     watched: () => `<button class="tick ${on ? 'on' : ''}" data-watched="${esc(m.id)}" aria-pressed="${on}" aria-label="Watched: ${esc(m.title)}">${ic('check')}</button>`,
     drive: () => `<span class="where-cell" title="${esc(driveName(s))}"><i class="dot ${live ? 'ok' : ''}"></i>${esc(s?.label || m.source)}${s?.letter ? ' ' + esc(s.letter) : ''}${SERVER && !live ? ' · not connected' : ''}</span>`,
-    path: () => `<div class="where-cell">${live ? `<button class="icon" data-reveal="${esc(m.id)}" title="Show in folder" aria-label="Show in folder">${ic('folder')}</button>` : ''}<div class="path" title="${esc(pathOf(m) + '\\' + m.file)}">${esc(pathOf(m))}</div></div>`,
+    path: () => `<div class="where-cell">${live ? `<button class="icon" data-reveal="${esc(m.id)}" title="Show in folder" aria-label="Show in folder">${ic('folder')}</button>` : ''}<div class="path" title="${esc(pathOf(m) + SEP + m.file)}">${esc(pathOf(m))}</div></div>`,
     GB: () => Number(m.GB || 0).toFixed(2) + ' GB', runs: v => length(v), tmdb: v => v.toFixed(1), imdb: v => v.toFixed(1), rt: v => v + '%', subs: () => 'Yes',
     genre: v => esc(v.split(', ').slice(0, 2).join(', ')), director: v => `<div class="path" style="font:inherit;max-width:200px" title="${esc(v)}">${esc(v)}</div>`,
     url: v => /^https:\/\//.test(v) ? `<a href="${esc(v)}" target="_blank" rel="noreferrer">${/youtu/.test(v) ? 'YouTube' : 'Open'}</a>` : none, date: v => day(v),
@@ -1827,7 +1836,7 @@ function steps(keep) {
 /** One place to get posters for a side, with what it is doing now. */
 function fetchPlate(side) {
   if (!SERVER) return ''
-  if (job.running) return `<section class="plate ask live" data-job><div><strong>Getting posters and info</strong><p class="note">${job.total ? `${job.done.toLocaleString()} of ${job.total.toLocaleString()}${job.current ? ' · ' + esc(job.current) : ''}` : 'Starting…'}</p><div class="bar"><i style="width:${job.total ? job.done / job.total * 100 : 0}%"></i></div></div><button class="btn sm ghost" data-stop="details">Stop</button></section>`
+  if (job.running && job.mode !== 'gaps') return `<section class="plate ask live" data-job><div><strong>Getting posters and info</strong><p class="note">${job.total ? `${job.done.toLocaleString()} of ${job.total.toLocaleString()}${job.current ? ' · ' + esc(job.current) : ''}` : 'Starting…'}</p><div class="bar"><i style="width:${job.total ? job.done / job.total * 100 : 0}%"></i></div></div><button class="btn sm ghost" data-stop="details">Stop</button></section>`
   const list = toFetch(side), fresh = list.filter(m => m.match === 'new').length
   if (!fresh) return ''
   return `<section class="plate ask"><div><strong>${plural(fresh, 'title')} without a poster</strong><p class="note">Get posters, plots and scores from TMDB${keys.omdb.set ? ' and OMDb' : ''}. The drive does not need to be connected, and you can stop at any time.</p></div>
@@ -1848,6 +1857,41 @@ function results() {
   const other = k => all[k].filter(m => isReview(m) !== rv()), more = find(other('movies'), other('groups'), other('videos')).length
   return `<div class="page">${head('Results', `for “${esc(query)}” · ${plural(list.length, 'match').replace('matchs', 'matches')}`, `<div class="push row-btns">${more ? `<button class="btn sm ghost" data-bucket="${there}" data-keep="1">${more.toLocaleString()} more in ${name} ›</button>` : ''}${sortSelect()}</div>`)}
     ${list.length ? shelf(list) : `<div class="empty">${ic('film')}<h3>Nothing in ${here === 'review' ? 'Review' : 'your Library'}</h3><p>${more ? `${plural(more, 'title')} in ${name}.` : 'Nothing matches your search.'}</p></div>`}</div>`
+}
+/** What you do not have: films of series you started, films of a saga, and episodes. On purpose without posters. */
+let gapTab = 'started'
+const wished = t => lists.wishes.some(w => w.toLowerCase() === t.toLowerCase())
+function sleeve(p, soon) {
+  return `<div class="sleeve ${soon ? 'soon' : ''}"><em>${soon ? 'NOT OUT YET' : 'MISSING'}</em><b>${esc(p.title)}</b><span>${p.date ? soon ? day(p.date) : esc(p.date.slice(0, 4)) : 'No date yet'}</span>${wished(p.title) ? '<span>On your wishlist</span>' : `<button data-wishfor="${esc(p.title)}">+ Wishlist</button>`}</div>`
+}
+/** The films of one series in order: yours as cards, the others as empty sleeves. */
+function gapRow(s) {
+  const l = [...s.have.map(byId).filter(Boolean).map(m => [m.released || m.year || '', card(m)]), ...s.missing.map(p => [p.date, sleeve(p)]), ...s.soon.map(p => [p.date || '9999', sleeve(p, true)])]
+  return l.sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(x => x[1]).join('')
+}
+function gapSet(s) {
+  const own = s.have.length, all = own + s.missing.length, place = s.place.split('/').filter(Boolean).join(' › ')
+  return `<section class="gapset"><header><h3>${esc(s.new && s.suggest && !own ? s.suggest : s.name)}</h3><small>${s.missing.length ? own ? `You have ${own} of ${all}` : `You have none of ${all}` : `Complete so far: ${own} of ${own}`}</small></header>
+    ${s.place && s.missing.length ? `<div class="into">${s.new ? '<i>Suggested new folder</i>' : 'Belongs in'} <b>${esc(place)}</b><button class="btn sm ghost" data-copytext="${esc(s.new ? s.place.split('/').at(-1) : s.place)}">${s.new ? 'Copy name' : 'Copy'}</button></div>` : ''}
+    <div class="gaprow">${gapRow(s)}</div></section>`
+}
+function gapShow(x) {
+  const g = byId(x.id); if (!g) return ''
+  const what = x.missing.map(m => m.eps ? `<b>Season ${m.season}</b>: episode${m.eps.length > 1 ? 's' : ''} ${m.eps.join(', ')}` : `<b>Season ${m.season}</b>: all ${m.count} episodes`)
+  return `<section class="gapset"><header><h3>${esc(showName(g))}</h3>${x.fresh ? '<small>New in the last two months</small>' : ''}</header><div class="gaprow">${showCard(g)}<div>${what.map(t => `<p>${t}</p>`).join('')}${x.next ? `<p class="note">Next: season ${x.next[0]}, episode ${x.next[1]}${x.next[2] ? ' on ' + day(x.next[2]) : ''}</p>` : ''}</div></div></section>`
+}
+function missingPage() {
+  const inLib = s => s.have.some(i => !isReview(byId(i) || {review: true})), gone = lacking.series.filter(s => s.missing.length)
+  const sets = {started: ['Series you started', gone.filter(s => inLib(s))], ...Object.fromEntries([...new Set(lacking.series.map(s => s.saga).filter(Boolean))].map(n => [n, [n, gone.filter(s => s.saga === n)]])),
+    shows: ['TV shows', lacking.shows], soon: ['Not out yet', lacking.series.filter(s => s.soon.length && s.have.length)], review: ['Only in Review', gone.filter(s => s.have.length && !inLib(s) && !s.saga)]}
+  if (!sets[gapTab]) gapTab = 'started'
+  const busy = job.running && job.mode === 'gaps', l = sets[gapTab][1]
+  const check = SERVER ? keys.tmdb.set ? `<button class="btn ${lacking.checked ? '' : 'acc'}" data-gaps ${job.running ? 'disabled' : ''}>${ic('refresh')} ${lacking.checked ? 'Check again' : 'Check now'}</button>` : `<button class="btn acc" data-action="keys">${ic('key')} Add a TMDB key</button>` : ''
+  return `<div class="page">${head('Missing', lacking.checked ? `What you do not have yet. Checked ${ago(lacking.checked)}.` : 'Films missing from series you have started, and new episodes of your shows.', `<div class="push">${check}</div>`, 'Yours')}
+    ${busy ? `<section class="plate ask live"><div><strong>Asking TMDB</strong><p class="note">${job.total ? `${job.done} of ${job.total} · ${esc(job.current)}` : 'Starting…'}</p><div class="bar"><i style="width:${job.total ? job.done / job.total * 100 : 0}%"></i></div></div><button class="btn sm ghost" data-stop="details">Stop</button></section>` : ''}
+    ${lacking.checked ? `<div class="filters"><div class="seg" role="group" aria-label="Show">${Object.entries(sets).map(([k, [t, x]]) => `<button data-gaptab="${esc(k)}" class="${k === gapTab ? 'on' : ''}" aria-pressed="${k === gapTab}">${esc(t)}<small>${x.length}</small></button>`).join('')}</div></div>
+      <div class="gapsets">${l.map(gapTab === 'shows' ? gapShow : gapSet).join('') || '<p class="note">Nothing missing here.</p>'}</div>
+      ${gapTab === 'shows' && lacking.odd ? `<p class="note">${plural(lacking.odd, 'show')} left out: the files are numbered differently from TMDB, so a comparison would be wrong.</p>` : ''}` : busy ? '' : '<p class="note">HEC asks TMDB about the names of your series and shows. It takes about ten seconds, needs no drive, and downloads nothing.</p>'}</div>`
 }
 function wishlist() {
   const where = l => [l.some(m => !isReview(m)) && 'your Library', l.some(isReview) && 'Review'].filter(Boolean).join(' and ')
@@ -2084,9 +2128,9 @@ function nextBtn(g) {
 }
 /** The film series this film belongs to: every film of it you have, and one rating for the whole series. */
 function seriesBox(m) {
-  const l = seriesOf(m); if (l.length < 2) return ''
-  return `<div class="series"><div class="group-rate"><div><b>${esc(m.collection)}</b><small class="gnote">${plural(l.length, 'film')} you have${groupNote('', l.map(x => marked(x.id))) ? ' · ' + groupNote('films', l.map(x => marked(x.id))) : ''}</small></div>${rateRow(seriesKey(m), marked(seriesKey(m)))}</div>
-    <div class="more row in"><div class="rail"><button class="arrow l off" aria-label="Scroll left">${ic('left')}</button><div class="track">${l.map(tile).join('')}</div><button class="arrow r" aria-label="Scroll right">${ic('right')}</button></div></div></div>`
+  const l = seriesOf(m), gap = lacking.series.find(s => s.have.includes(m.id) && s.missing.length && !s.key.startsWith('singles')); if (l.length < 2 && !gap) return ''
+  return `<div class="series"><div class="group-rate"><div><b>${esc(m.collection)}</b><small class="gnote">${plural(l.length, 'film')} you have${gap ? `, ${gap.missing.length} missing` : ''}${groupNote('', l.map(x => marked(x.id))) ? ' · ' + groupNote('films', l.map(x => marked(x.id))) : ''}</small></div>${rateRow(seriesKey(m), marked(seriesKey(m)))}</div>
+    <div class="more row in"><div class="rail"><button class="arrow l off" aria-label="Scroll left">${ic('left')}</button><div class="track">${gap ? gapRow(gap) : l.map(tile).join('')}</div><button class="arrow r" aria-label="Scroll right">${ic('right')}</button></div></div></div>`
 }
 /** An episode's own score: IMDb, or TMDB where IMDb has none. */
 const epScore = v => v.ep_imdb ? ['IMDb', parseFloat(v.ep_imdb)] : v.ep_tmdb ? ['TMDB', v.ep_tmdb] : null
@@ -2432,7 +2476,7 @@ function detailsTab() {
   if (!SERVER) return `<p class="note">Posters are fetched by the app. Start it with Browse.cmd, then open this tab.</p><div class="box">${list.filter(m => m.tmdb_id).length} of ${list.length} films and shows have details.</div>`
   const side = key => {
     const l = list.filter(m => isReview(m) === (key === 'review')), have = l.filter(m => m.tmdb_id).length, fresh = toFetch(key).length, none = l.filter(m => m.match === 'none').length; if (!l.length) return ''
-    const busy = job.running && (!job.where || job.where === key), pct = busy && job.total ? job.done / job.total * 100 : have / l.length * 100
+    const busy = job.running && job.mode !== 'gaps' && (!job.where || job.where === key), pct = busy && job.total ? job.done / job.total * 100 : have / l.length * 100
     return `<div class="fetch"><div class="top"><strong>${key === 'review' ? 'Review' : 'Library'}</strong><span class="note">${busy ? `Looking up ${job.done.toLocaleString()} of ${job.total ? job.total.toLocaleString() : '…'}${job.current ? ' · ' + esc(job.current) : ''}` : `${have.toLocaleString()} of ${l.length.toLocaleString()} have a match${none ? ` · ${none} not found` : ''}`}</span>
         ${busy ? '<button class="btn sm ghost" data-stop="details">Stop</button>' : fresh || none ? `<button class="btn sm ${fresh ? 'acc' : 'ghost'}" data-enrich="new" data-where="${key}" ${keys.tmdb.set && !job.running ? '' : 'disabled'}>${ic('down')} ${fresh ? `Get ${fresh.toLocaleString()} ${toFetch(key).every(m => m.tmdb_id) ? `missing score${fresh === 1 ? '' : 's'}` : 'missing'}` : `Try the ${none} again`}</button>` : '<span class="chip ok">Complete</span>'}</div>
       <div class="bar ${busy ? 'live' : ''}"><i style="width:${pct}%"></i></div></div>`
@@ -2498,7 +2542,7 @@ function strip(stopped) {
         : `<button class="where ${checked && lost.length ? 'off' : ''}" data-action="sources" title="${esc(tip)}"><i class="dot ${!checked ? '' : lost.length ? 'bad' : 'ok'}"></i>${name} ${!checked ? 'looking for the drive…' : !lost.length ? `connected ${esc(s.letter)}` : s.letter ? esc(lost.map(x => x.label).join(', ')) + ' folder not found' : 'not connected, showing the saved list'}</button>` }).join('')
     + (media.running ? `<span class="where"><i class="dot busy"></i>Reading files ${media.done.toLocaleString()} of ${media.total.toLocaleString()} <button class="stop" data-stop="read">Stop</button></span>` : '')
     + (moving.running ? `<span class="where"><i class="dot busy"></i>Moving to Library ${moving.done.toLocaleString()} of ${moving.total.toLocaleString()} files · ${fmtGB(moving.moved)} of ${fmtGB(moving.GB)} <button class="stop" data-action="move-stop">Stop</button></span>` : '')
-    + (job.running ? `<span class="where"><i class="dot busy"></i>Getting posters ${job.total ? job.done.toLocaleString() + ' of ' + job.total.toLocaleString() : '…'} <button class="stop" data-stop="details">Stop</button></span>` : '')
+    + (job.running ? `<span class="where"><i class="dot busy"></i>${job.mode === 'gaps' ? 'Checking what is missing' : 'Getting posters'} ${job.total ? job.done.toLocaleString() + ' of ' + job.total.toLocaleString() : '…'} <button class="stop" data-stop="details">Stop</button></span>` : '')
     + '<span class="push"></span>'
     + `<button class="add" data-scan="all" ${!sources.some(s => s.connected) || sources.some(s => s.scanning) ? 'disabled' : ''} title="${sources.some(s => s.connected) ? 'Look through the connected folders for new, moved or removed files' : 'Connect a drive first'}">${ic('refresh')} Scan drives</button>
        ${!media.running && toRead() ? `<button class="add" data-action="read-files" title="Open each new file once for its length and thumbnail">${ic('film')} Read ${plural(toRead(), 'new file')}</button>` : ''}
@@ -2603,7 +2647,7 @@ async function poll() {
       const failed = sources.find(x => scanned.includes(x.id) && x.error)
       toast(failed ? failed.error : `Scan finished · ${plural(sources.reduce((n, x) => n + x.count, 0), 'file')}${toRead() ? ` · ${toRead().toLocaleString()} new to read` : ''}`, !!failed)
     }
-    strip(); jobPlate()
+    strip(); jobPlate(); if (view === 'missing' && jobChanged) render()
     if (srcKey !== lastSources || jobChanged) dirty = true
     // Only typing holds a redraw back, and then it happens as soon as the typing is over
     if ($('#drawer') && !picker && dirty && !$('#drawer input:focus,#drawer textarea:focus,#drawer select:focus')) { const b = $('.dbody'), y = b.scrollTop; renderDrawer(); $('.dbody').scrollTop = y; dirty = false }
@@ -2645,7 +2689,7 @@ document.addEventListener('click', async e => {
   if (d.cmore !== undefined) return loadComments(true)
   if (d.play || d.reveal) {
     e.stopPropagation()
-    try { await api('open', {id: d.play || d.reveal, action: d.reveal ? 'folder' : 'play'}); toast(d.reveal ? 'Opened in File Explorer' : 'Opening in your player…') } catch (err) { toast(err.message, true) }
+    try { await api('open', {id: d.play || d.reveal, action: d.reveal ? 'folder' : 'play'}); toast(d.reveal ? 'Opened in ' + FILES : 'Opening in your player…') } catch (err) { toast(err.message, true) }
     return
   }
   if (d.list) { toggleStatus(d.list, 'Watchlist'); return }
@@ -2680,6 +2724,10 @@ document.addEventListener('click', async e => {
   }
   if (d.pkind) { picker.label2 = $('#pLabel').value; picker.kind = d.pkind; picker.sections = $('#pSections').checked; return renderDrawer() }
   if (d.open) { const [k, v] = d.open.split(':'); if (k === 'channel') { content.channel = v; if (view !== 'content') { go('content'); content.channel = v } return fadeTo(() => { render(); scrollTo({top: 0, behavior: 'instant'}) }) } return v ? go((k === 'top' || k === 'decision') && !movies.some(m => k === 'top' ? m.top === v : decisionOf(m) === v) ? 'shows' : 'films', {filter: {...NO_FILTER, [k]: v, sort: k === 'section' || k === 'decision' ? 'title' : 'rating'}}) : go(k, {filter: {...NO_FILTER}}) }
+  if (d.wishfor) { lists.wishes.push(d.wishfor); saveLists(); toast('Added to wishlist'); $$(`[data-wishfor="${CSS.escape(d.wishfor)}"]`).forEach(b => { b.outerHTML = '<span>On your wishlist</span>' }); return }
+  if (d.copytext) { navigator.clipboard.writeText(d.copytext).then(() => toast('Copied: ' + d.copytext), () => toast('The browser did not allow copying', true)); return }
+  if (d.gaptab) { gapTab = d.gaptab; return fadeTo(render, () => $$('#view .gapset, #view .gapsets>.note')) }
+  if (d.gaps !== undefined) { try { await api('gaps', {}); job = {running: true, done: 0, total: 0, mode: 'gaps', current: ''}; render(); setTimeout(poll, 400) } catch (err) { toast(err.message, true) } return }
   if (d.unwish) { lists.wishes.splice(+d.unwish, 1); saveLists(); return render() }
   if (d.tab) { drawerTab = d.tab; picker = null; editKey = ''; if (d.tab === 'data') loadStore(); return fadeTo(renderDrawer, () => [$('#drawer .dbody')]) }
   if (d.drive) { const dr = picker.drives.find(x => x.serial === d.drive); picker.letter = dr.letter; picker.label = dr.label; return browse(d.drive, '') }
@@ -2728,11 +2776,11 @@ document.addEventListener('click', async e => {
     if (a === 'move-go') { try { await api('moves/run', {ids: JSON.parse($('.move').dataset.ids), confirm: true}); closeModal(); toast('Moving. You can keep browsing.'); setTimeout(poll, 400) } catch (err) { toast(err.message, true) } return }
     if (a === 'move-stop') { await api('moves/stop', {}); toast('Stopping after this file…'); return }
     if (a === 'copy-moves-old') {
-      const l = [...movies, ...shows()].filter(m => decisionOf(m) === 'keep').map(m => m.count === undefined ? pathOf(m) + '\\' + m.file : pathOf(episodesOf(m)[0] || m))
+      const l = [...movies, ...shows()].filter(m => decisionOf(m) === 'keep').map(m => m.count === undefined ? pathOf(m) + SEP + m.file : pathOf(episodesOf(m)[0] || m))
       navigator.clipboard.writeText([...new Set(l)].join('\r\n')).then(() => toast(`Copied ${plural(l.length, 'place')}. Paste them anywhere, then move the files yourself.`), () => toast('The browser did not allow copying.', true)); return
     }
     if (a === 'keys') { if (modalId) closeModal(); return openDrawer('keys') }
-    if (a === 'open-data') { try { await api('open-data', {}); toast('Opened in File Explorer') } catch (err) { toast(err.message, true) } return }
+    if (a === 'open-data') { try { await api('open-data', {}); toast('Opened in ' + FILES) } catch (err) { toast(err.message, true) } return }
     if (a === 'open-excel') { try { toast('Updating Movies.xlsx…'); await api('open-excel', {}) } catch (err) { toast(err.message, true) } return }
     if (a === 'read-files') { try { await api('read-files', {}); setTimeout(poll, 400) } catch (err) { toast(err.message, true) } return }
     if (a === 'add-review') return startPicker(true)

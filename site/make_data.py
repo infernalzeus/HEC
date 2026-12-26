@@ -47,6 +47,17 @@ out = {k: state[k] for k in keep}
 out |= dict(server=True, kept=0, missing=[], generated='2026-12-26T12:00:00', ffmpeg=True, unread=0, checked=True, excel='', sources=[state['sources'][0], state['sources'][1], SRC, state['sources'][2]],
             keys={k: dict(set=True, tail='demo', saved='2026-12-20T10:00:00', checked='2026-12-26T09:00:00', env=False) for k in ('tmdb', 'omdb', 'youtube')}, demoComments=comments)
 out['videos'], out['groups'] = out['videos'] + videos, out['groups'] + groups
+id_of = lambda t: next(m['id'] for m in out['movies'] if m['title'] == t); show_of = lambda t: next(g['id'] for g in out['groups'] if g['name'] == t)
+P = lambda n, t, d: dict(id=n, title=t, date=d)
+S = lambda key, name, have, missing, soon, place='', new=False: dict(key=key, name=name, saga='', have=[id_of(t) for t in have], missing=missing, soon=soon, place=place, new=new, suggest='')
+out['gaps'] = dict(checked='2026-12-26T09:00:00', odd=0, series=[
+    S('1', 'Neon Harbor', ['Neon Harbor'], [P(1, 'Neon Harbor: Low Water', '2023-05-12')], [P(2, 'Neon Harbor: Last Crossing', '2027-10-08')], 'Science Fiction/Neon Harbor'),
+    S('2', 'The Lantern Stories', ['Seven Lanterns', 'Kingdom of Kites'], [P(3, 'The Eighth Lantern', '2018-12-01')], []),
+    S('3', 'Orbit', ['Orbit Nine'], [P(4, 'Orbit Seven', '2016-03-04'), P(5, 'Orbit Eight', '2020-06-19')], [P(6, 'Orbit Ten', '')])],
+    shows=[dict(id=show_of('Station Zero'), fresh=True, last=[4, 6, '2026-12-19', ''], next=[4, 7, '2027-01-02', ''], missing=[dict(season=4, eps=None, count=6)]),
+           dict(id=show_of('Cold Ember'), fresh=False, last=[3, 8, '2025-02-01', ''], next=None, missing=[dict(season=3, eps=None, count=8)])])
+for t, c in (('Neon Harbor', 'Neon Harbor Collection'), ('Seven Lanterns', 'The Lantern Stories Collection'), ('Kingdom of Kites', 'The Lantern Stories Collection'), ('Orbit Nine', 'Orbit Collection')):
+    next(m for m in out['movies'] if m['title'] == t)['collection'] = c
 text = json.dumps(out, ensure_ascii=False)
 assert not any(w in text for w in ('C:\\', 'Users', 'AppData', 'N:')), 'a path from this PC got in'
 (HERE / 'demo.json').write_text(text, 'utf8'); print(len(text) // 1024, 'KB,', len(list(OUT.iterdir())), 'pictures,', sum(f.stat().st_size for f in OUT.iterdir()) // 1024, 'KB')

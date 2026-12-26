@@ -368,5 +368,38 @@ class MoveTests(unittest.TestCase):
                 shelf.App().run_moves(['f'])
 
 
+class GapTests(unittest.TestCase):
+    film = staticmethod(lambda i, tmdb, folder, review=False, **k: dict(id=i, tmdb_id=tmdb, folder=folder, review=review, title=i, year='2001', released='2001-01-01', **k))
+
+    def look(self, known, films=(), videos=(), groups=()):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(shelf, 'P', Path(tmp)):
+            shelf.save(shelf.GAPS, dict(dict(checked='2026-01-01T00:00:00', of_film={}, series={}, singles={}, shows={}), **known))
+            return shelf.gaps(list(films), list(videos), list(groups))
+
+    def test_series_you_started(self):
+        known = dict(series={'5': dict(name='Harbor Collection', parts=[[1, 'Harbor', '2001-01-01'], [2, 'Harbor 2', '2004-01-01'], [3, 'Harbor 3', '2099-01-01'], [4, 'Harbor 4', '']]),
+                             '6': dict(name='Unseen Collection', parts=[[9, 'Unseen', '2001-01-01']])})
+        out = self.look(known, [self.film('a', 1, 'X/Harbor (2001)'), self.film('b', 1, 'In/Harbor', True)])['series']
+        self.assertEqual([(s['name'], s['have'], [p['title'] for p in s['missing']], [p['title'] for p in s['soon']]) for s in out],
+                         [('Harbor', ['a'], ['Harbor 2'], ['Harbor 3', 'Harbor 4'])])   # the Library copy counts first; a series you have nothing of is left out
+
+    def test_saga_suggests_folders(self):
+        known = dict(series={'558216': dict(name='Venom Collection', parts=[[1, 'Venom', '2018-01-01'], [2, 'Venom 2', '2021-01-01']]),
+                             '556': dict(name='Spider-Man Collection', parts=[[3, 'Spider-Man', '2002-01-01']])})
+        out = {s['key']: s for s in self.look(known, [self.film('v', 1, 'ACTION/Marvel/Venom Trilogy (p)/Venom (2018)')])['series']}
+        self.assertEqual((out['558216']['place'], out['558216']['new']), ('ACTION/Marvel/Venom Trilogy (p)', False))
+        self.assertEqual((out['556']['place'], out['556']['new']), ('ACTION/Marvel/Spider-Man (Tobey Maguire)', True))
+        self.assertEqual(self.look(known, [self.film('v', 1, 'ACTION/Venom (2018)')])['series'][0]['key'], '558216')   # no Marvel folder: only what was started
+
+    def test_episodes(self):
+        show = lambda **k: {'7': dict(dict(state='', last=[2, 3, '2020-01-01', ''], next=None, seasons={'1': [4, ''], '2': [8, ''], '3': [6, '']}), **k)}
+        group = [dict(id='g', tmdb_id=7, review=False, kind='show')]
+        eps = lambda *l: [dict(gid='g', season=s, ep=e, extra=False, file=f) for s, e, f in l]
+        out = self.look(dict(shows=show()), (), eps((1, 1, 'S01E01-E02.mkv'), (1, 4, 'S01E04.mkv')), group)['shows']
+        self.assertEqual(out[0]['missing'], [dict(season=1, eps=[3], count=1), dict(season=2, eps=None, count=3)])   # only what has aired
+        odd = self.look(dict(shows=show()), (), eps((1, 30, 'Show 30.mkv')), group)
+        self.assertEqual((odd['shows'], odd['odd']), ([], 1))   # numbered another way: say nothing rather than something wrong
+
+
 if __name__ == '__main__':
     unittest.main()
