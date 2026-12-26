@@ -24,5 +24,6 @@ for d in (DEMO, DOCS):
 logo = re.search(r'<!--brand-->(<div class="logo".*?</div>)', app, re.S)[1]
 css = '\n'.join(l for l in app.splitlines() if re.match(r'\.brand \.logo( \.(b|t1|t2|t3))?\{', l) and 'data-' not in l)
 front = once(once((ROOT / 'site/index.html').read_text('utf8'), '<!--logo-->', logo), '/*logo*/', css)
+(DOCS / 'privacy').mkdir(exist_ok=True); shutil.copy(ROOT / 'site/privacy.html', DOCS / 'privacy/index.html')
 (DOCS / 'index.html').write_text(front, 'utf8'); (DOCS / '.nojekyll').touch()
 print('docs/ built:', len(page) // 1024, 'KB demo page')
