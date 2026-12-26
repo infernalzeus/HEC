@@ -1,16 +1,16 @@
-# HEC · Home Entertainment Center
+# Home Entertainment Center (HEC)
 
 Browse the films, shows and saved videos on your own drives like a streaming service. Runs on your own computer (Windows, Mac or Linux) and shows itself in your browser.
 
-**[Web page](https://infernalzeus.github.io/HEC/)** · **[Demo](https://infernalzeus.github.io/HEC/demo/)** (invented films) · **[Download](https://github.com/infernalzeus/HEC/releases/latest)**
+**[Web page](https://infernalzeus.github.io/Home-Entertainment-Center/)** · **[Demo](https://infernalzeus.github.io/Home-Entertainment-Center/demo/)** (invented films) · **[Download](https://github.com/infernalzeus/Home-Entertainment-Center/releases/latest)**
 
 ![Home page with a turning ring of posters](docs/shots/ring.jpg)
 
 ## Start
 1. Download it and open it. It isn't signed, so the first time your computer warns you:
-   - **Windows** (`HEC-Setup.exe`): **More info › Run anyway**.
-   - **Mac** (`HEC-Mac-Apple-chip.dmg` or `HEC-Mac-Intel.dmg`): drag HEC into Applications, open it once, then **System Settings › Privacy & Security › Open Anyway**.
-   - **Linux** (`HEC-Linux.tar.gz`): unpack and run `HEC/HEC`.
+   - **Windows** (`Home-Entertainment-Center-Setup.exe`): **More info › Run anyway**.
+   - **Mac** (`Home-Entertainment-Center-Mac-Apple-chip.dmg` or `Home-Entertainment-Center-Mac-Intel.dmg`): drag Home Entertainment Center into Applications, open it once, then **System Settings › Privacy & Security › Open Anyway**.
+   - **Linux** (`Home-Entertainment-Center-Linux.tar.gz`): unpack and run `HEC/HEC`.
 2. Press **Add folder** and choose where your films are.
 3. For posters, plots and scores, paste your own free [TMDB key](https://www.themoviedb.org/settings/api) under **Settings › API keys**. OMDb (IMDb and Rotten Tomatoes scores) and YouTube (comments) are optional.
 

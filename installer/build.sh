@@ -10,9 +10,10 @@ if [ "$(uname)" = Darwin ]; then
   plist=dist/HEC.app/Contents/Info.plist
   set_key() { plutil -replace "$1" "-$2" "$3" "$plist"; }
   set_key LSUIElement bool true   # it shows itself in the browser, so no icon in the Dock
+  set_key CFBundleName string "Home Entertainment Center"
   set_key CFBundleDisplayName string "Home Entertainment Center"
   for k in NSRemovableVolumesUsageDescription NSDocumentsFolderUsageDescription NSDownloadsFolderUsageDescription NSDesktopFolderUsageDescription; do
-    set_key $k string "HEC lists the films in the folders you choose."
+    set_key $k string "Home Entertainment Center lists the films in the folders you choose."
   done
   codesign --force --deep --sign - dist/HEC.app   # the list of settings changed, so the seal has to be made again
 fi

@@ -1,4 +1,4 @@
-# Runs only when started by hand on a release tag: gh workflow run Installers --ref v1.2.3
+# Runs only when started by hand on a release tag: gh workflow run Installers --ref v1.2.4
 # It makes and tries the Windows, Intel Mac and Linux files. The Apple chip Mac file comes from installer/mac.command on a Mac.
 name: Installers
 on:
@@ -11,9 +11,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: windows-latest, file: HEC-Setup.exe}
-          - {os: macos-15-intel, file: HEC-Mac-Intel.dmg}
-          - {os: ubuntu-22.04, file: HEC-Linux.tar.gz}
+          - {os: windows-latest, file: Home-Entertainment-Center-Setup.exe}
+          - {os: macos-15-intel, file: Home-Entertainment-Center-Mac-Intel.dmg}
+          - {os: ubuntu-22.04, file: Home-Entertainment-Center-Linux.tar.gz}
     runs-on: ${{ matrix.os }}
     env:
       GH_TOKEN: ${{ github.token }}
@@ -46,15 +46,15 @@ jobs:
       - name: Mac disk image
         if: runner.os == 'macOS'
         run: |
-          mkdir -p out image && cp -R dist/HEC.app image/ && ln -s /Applications image/Applications
-          for i in 1 2 3; do hdiutil create -volname HEC -srcfolder image -ov -format UDZO "out/$FILE" && break; sleep 5; done
+          mkdir -p out image && cp -R dist/HEC.app "image/Home Entertainment Center.app" && ln -s /Applications image/Applications
+          for i in 1 2 3; do hdiutil create -volname "Home Entertainment Center" -srcfolder image -ov -format UDZO "out/$FILE" && break; sleep 5; done
       - name: Linux archive
         if: runner.os == 'Linux'
         run: mkdir -p out && tar -czf "out/$FILE" -C dist HEC
       - if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         run: |
-          gh release create "$GITHUB_REF_NAME" --title "HEC $GITHUB_REF_NAME" --generate-notes --latest=false || true
+          gh release create "$GITHUB_REF_NAME" --title "Home Entertainment Center $GITHUB_REF_NAME" --generate-notes --latest=false || true
           gh release upload "$GITHUB_REF_NAME" "out/$FILE" --clobber
   publish:   # the web page always links to the latest release, so switch only when every file is there
     needs: build

@@ -2363,14 +2363,14 @@ function closeDrawer() {
   const sc = $('.scrim'); d.classList.add('closing'); sc?.classList.add('closing'); setTimeout(() => { d.remove(); sc?.remove() }, 240); picker = null
 }
 let picker = null   // {step:'drives'|'folders', drives, serial, path, dirs, videos, label, sections}
-const SITE = 'https://infernalzeus.github.io/HEC/', newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== (y[k] || 0)); return i >= 0 && x[i] > (y[i] || 0) }
+const SITE = 'https://infernalzeus.github.io/Home-Entertainment-Center/', newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== (y[k] || 0)); return i >= 0 && x[i] > (y[i] || 0) }
 /** The foot of Settings: which version this is, and who made it. GitHub is asked only when the button is pressed. */
 const dfoot = () => `<div class="dfoot"><span class="ver">Version ${esc(release)}</span>${!onGitHub ? '<button class="btn ghost sm" data-action="newest">Check for updates</button>'
   : newer(onGitHub, release) ? `<a class="btn sm acc" href="${SITE}" target="_blank" rel="noreferrer">Get version ${esc(onGitHub)}</a>` : '<span class="ok">Up to date</span>'}
   <a class="maker" href="https://infernalzeus.github.io/" target="_blank" rel="noreferrer"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 30 9.5v13L16 30 2 22.5v-13z" fill="#080c28" stroke="#00e676" stroke-width="1.4"/><text x="16" y="20" font-size="10.5" font-weight="700" text-anchor="middle" fill="#00e676" font-family="sans-serif">IZ</text></svg>Created by InfernalZeus</a></div>`
 async function askNewest(b) {
   b.disabled = true; b.textContent = 'Checking…'
-  try { const r = await fetch('https://api.github.com/repos/infernalzeus/HEC/releases/latest'); if (!r.ok) throw 0; const v = (await r.json()).tag_name.replace(/^v/, ''); if (!/^[\d.]+$/.test(v)) throw 0; onGitHub = v } catch { toast('Could not reach GitHub. Try again later.', true) }
+  try { const r = await fetch('https://api.github.com/repos/infernalzeus/Home-Entertainment-Center/releases/latest'); if (!r.ok) throw 0; const v = (await r.json()).tag_name.replace(/^v/, ''); if (!/^[\d.]+$/.test(v)) throw 0; onGitHub = v } catch { toast('Could not reach GitHub. Try again later.', true) }
   const f = $('.dfoot'); if (f) f.outerHTML = dfoot()
 }
 function renderDrawer() {

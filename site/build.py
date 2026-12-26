@@ -10,11 +10,11 @@ def once(text, a, b):
     return text.replace(a, b, 1)
 pill = '''<style>.demo-pill{position:fixed;left:12px;bottom:12px;z-index:40;display:flex;gap:10px;align-items:center;padding:8px 8px 8px 14px;border-radius:99px;background:#0b1016ee;border:1px solid #ffffff2b;color:#c6d0da;font-size:13px;line-height:1.2}
 .demo-pill a{color:#06121f;background:#9fd0ff;border-radius:99px;padding:7px 13px;font-weight:700;text-decoration:none}body:has(#drawer) .demo-pill{display:none}@media print{.demo-pill{display:none}}</style>
-<div class="demo-pill"><span>Demo with invented films</span><a href="../">Get HEC</a></div>
+<div class="demo-pill"><span>Demo with invented films</span><a href="../">Get the app</a></div>
 '''
 page = once(app, 'const BOOT = /*DATA*/null', 'const BOOT = window.HEC_DEMO')
 page = once(page, '</head>', '<script>' + js + '</script>\n</head>').replace('url(/fonts/', 'url(fonts/')
-page = once(page, '<title>Home Entertainment Center</title>', '<title>HEC demo · Home Entertainment Center</title>')
+page = once(page, '<title>Home Entertainment Center</title>', '<title>Home Entertainment Center demo</title>')
 page = re.sub(r'<script src="/lab.js".*?</script>', '', page)
 page = page.replace('</body>', pill + '</body>', 1) if '</body>' in page else page + pill
 DEMO.mkdir(parents=True, exist_ok=True); (DEMO / 'index.html').write_text(page, 'utf8')
