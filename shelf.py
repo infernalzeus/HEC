@@ -188,7 +188,7 @@ def volume(root):
     if os.environ.get('HEC_DRIVES'):  # tests only, see drives()
         return next(((k, 'Test ' + k) for k, v in json.loads(os.environ['HEC_DRIVES']).items() if Path(root) == Path(v)), (None, ''))
     if OS != 'win':
-        return mounted(str(root))
+        return ('HOME', 'Home folder') if Path(root) == Path.home() else mounted(str(root))
     serial, name = ctypes.c_ulong(), ctypes.create_unicode_buffer(261)
     if ctypes.windll.kernel32.GetVolumeInformationW(str(root), name, 261, ctypes.byref(serial), None, None, None, 0):
         return '%08X' % serial.value, name.value
@@ -529,7 +529,7 @@ def scan(src, live, seen=None, progress=lambda n: None, stop=lambda: False):
                 genre=parts[1] if sections and len(parts) >= 3 and parts[1].isupper() else '',
                 folder=rel.parent.as_posix(), title=title, year=year, quality=quality,
                 GB=round(st.st_size / 1e9, 3), bytes=st.st_size, file=name,
-                added=datetime.date.fromtimestamp(getattr(st, 'st_birthtime', st.st_ctime)).isoformat(),
+                added=datetime.date.fromtimestamp(getattr(st, 'st_birthtime', st.st_mtime)).isoformat(),
                 subs=has_subs, alt=alt if alt and alt != title and alt_year in ('', year) else '')
             if src.get('kind', 'film') != 'film':
                 row.pop('alt')

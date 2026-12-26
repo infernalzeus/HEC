@@ -29,7 +29,7 @@ for _ in range(60):
 print('data folder:', folder); assert str(home) in folder
 print('drives:', [(d['serial'], d['label'], d['root']) for d in call('drives')])
 call('sources', dict(serial='HOME', path='Films', label='Films', kind='film')); time.sleep(4)
-s = call('state'); titles = sorted(m['title'] for m in s['movies']); print(s['os'], titles); assert titles == ['Neon Harbor', 'Orbit Nine']
+s = call('state'); titles = sorted(m['title'] for m in s['movies']); print(s['os'], titles, [x['error'] for x in s['sources']]); assert titles == ['Neon Harbor', 'Orbit Nine']
 call('lists', dict(films={s['movies'][0]['id']: {'rating': '88'}}, wishes=[])); assert call('excel', {})['ok']
 call('quit', {}); time.sleep(3)
 try:
