@@ -1524,15 +1524,20 @@ def gaps(films=None, videos=None, groups=None):
                 break
     out, done = [], set()
 
+    def series_home(path, m):   # the folder of the series, without the film's own folder, which carries its year
+        return path[:-1] if path and m.get('year') and m['year'] in path[-1] else path
+
     def add(cid, title, parts, saga='', suggest=''):
         mine = [own[p[0]] for p in parts if p[0] in own]
         lost = [p for p in parts if p[0] not in own and p[1]]
         gone, soon = [p for p in lost if p[2] and p[2] <= today], [p for p in lost if not p[2] or p[2] > today]
-        if not (gone or soon) or not (mine or saga):
+        waiting = any(m['review'] for m in mine) and any(not m['review'] for m in mine)   # part of the series still lies in Review
+        if not (gone or soon or waiting) or not (mine or saga):
             return
         kept, place, new = [m for m in mine if not m['review']], '', False
         if saga and roots.get(saga):
-            inside = [parents(m)[:len(roots[saga]) + 1] for m in kept if parents(m)[:len(roots[saga])] == roots[saga] and len(parents(m)) > len(roots[saga]) + 1]
+            deep = len(roots[saga])
+            inside = [home for m in kept if parents(m)[:deep] == roots[saga] for home in [series_home(parents(m), m)] if len(home) > deep]   # whatever you called it, and however deep it lies
             place, new = '/'.join(inside[0] if inside else roots[saga] + [suggest]), not inside
         elif len(kept) > 1:
             up = {'/'.join(parents(m)[:-1]) for m in kept}

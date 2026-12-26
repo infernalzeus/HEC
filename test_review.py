@@ -383,13 +383,24 @@ class GapTests(unittest.TestCase):
         self.assertEqual([(s['name'], s['have'], [p['title'] for p in s['missing']], [p['title'] for p in s['soon']]) for s in out],
                          [('Harbor', ['a'], ['Harbor 2'], ['Harbor 3', 'Harbor 4'])])   # the Library copy counts first; a series you have nothing of is left out
 
+    def test_part_waiting_in_review(self):
+        known = dict(series={'5': dict(name='Harbor Collection', parts=[[1, 'Harbor', '2001-01-01'], [2, 'Harbor 2', '2004-01-01']])})
+        one, two = self.film('a', 1, 'X/Harbor (2001)'), self.film('b', 2, 'In/Harbor 2', True)
+        self.assertEqual([(s['have'], s['missing']) for s in self.look(known, [one, two])['series']], [(['a', 'b'], [])])   # nothing is missing, but one is still in Review
+        self.assertEqual(self.look(known, [one, dict(two, review=False)])['series'], [])
+
     def test_saga_suggests_folders(self):
         known = dict(series={'558216': dict(name='Venom Collection', parts=[[1, 'Venom', '2018-01-01'], [2, 'Venom 2', '2021-01-01']]),
                              '556': dict(name='Spider-Man Collection', parts=[[3, 'Spider-Man', '2002-01-01']])})
-        out = {s['key']: s for s in self.look(known, [self.film('v', 1, 'ACTION/Marvel/Venom Trilogy (p)/Venom (2018)')])['series']}
+        out = {s['key']: s for s in self.look(known, [dict(self.film('v', 1, 'ACTION/Marvel/Venom Trilogy (p)/Venom (2018)'), year='2018')])['series']}
         self.assertEqual((out['558216']['place'], out['558216']['new']), ('ACTION/Marvel/Venom Trilogy (p)', False))
         self.assertEqual((out['556']['place'], out['556']['new']), ('ACTION/Marvel/Spider-Man (Tobey Maguire)', True))
         self.assertEqual(self.look(known, [self.film('v', 1, 'ACTION/Venom (2018)')])['series'][0]['key'], '558216')   # no Marvel folder: only what was started
+
+        for folder, want in (('ACTION/Marvel/Sony/Spidey old/Spider-Man (2002)', 'ACTION/Marvel/Sony/Spidey old'), ('ACTION/Marvel/Fox', 'ACTION/Marvel/Fox')):   # any name of your own is fine
+            two = dict(series={'556': dict(name='Spider-Man Collection', parts=[[3, 'Spider-Man', '2002-01-01'], [4, 'Spider-Man 2', '2004-01-01']])})
+            film = dict(self.film('s', 3, folder), year='2002', title='Spider-Man')
+            self.assertEqual([(s['place'], s['new']) for s in self.look(two, [film])['series']], [(want, False)])
 
     def test_episodes(self):
         show = lambda **k: {'7': dict(dict(state='', last=[2, 3, '2020-01-01', ''], next=None, seasons={'1': [4, ''], '2': [8, ''], '3': [6, '']}), **k)}

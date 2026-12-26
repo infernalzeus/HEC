@@ -53,7 +53,9 @@ S = lambda key, name, have, missing, soon, place='', new=False: dict(key=key, na
 out['gaps'] = dict(checked='2026-12-26T09:00:00', odd=0, series=[
     S('1', 'Neon Harbor', ['Neon Harbor'], [P(1, 'Neon Harbor: Low Water', '2023-05-12')], [P(2, 'Neon Harbor: Last Crossing', '2027-10-08')], 'Science Fiction/Neon Harbor'),
     S('2', 'The Lantern Stories', ['Seven Lanterns', 'Kingdom of Kites'], [P(3, 'The Eighth Lantern', '2018-12-01')], []),
-    S('3', 'Orbit', ['Orbit Nine'], [P(4, 'Orbit Seven', '2016-03-04'), P(5, 'Orbit Eight', '2020-06-19')], [P(6, 'Orbit Ten', '')])],
+    S('3', 'Orbit', ['Orbit Nine'], [P(4, 'Orbit Seven', '2016-03-04'), P(5, 'Orbit Eight', '2020-06-19')], [P(6, 'Orbit Ten', '')]),
+    S('4', 'Bell Harbour', ['The Last Lighthouse', 'Harbour of Bells'], [], [], 'Drama/Bell Harbour'),
+    dict(key='5', name='Tidewater', saga='Tidewater Universe', have=[], missing=[P(7, 'Tidewater', '2012-04-01'), P(8, 'Tidewater Rising', '2015-04-01')], soon=[], place='Action/Tidewater Universe/Tidewater (first cast)', new=True, suggest='Tidewater (first cast)')],
     shows=[dict(id=show_of('Station Zero'), fresh=True, last=[4, 6, '2026-12-19', ''], next=[4, 7, '2027-01-02', ''], missing=[dict(season=4, eps=None, count=6)]),
            dict(id=show_of('Cold Ember'), fresh=False, last=[3, 8, '2025-02-01', ''], next=None, missing=[dict(season=3, eps=None, count=8)])])
 for t, c in (('Neon Harbor', 'Neon Harbor Collection'), ('Seven Lanterns', 'The Lantern Stories Collection'), ('Kingdom of Kites', 'The Lantern Stories Collection'), ('Orbit Nine', 'Orbit Collection')):

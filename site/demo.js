@@ -42,6 +42,7 @@
   window.fetch = async (u, o = {}) => {
     const url = new URL(u, location.href), at = url.pathname.indexOf('/api/')
     if (typeof u !== 'string' || !u.startsWith('/api/')) return real(u, o)
+    if (url.pathname.endsWith('/quit')) { location.href = '../'; return new Promise(() => {}) }   // the cross goes back to the web page
     const f = P[url.pathname.slice(at + 5)], json = (x, status) => new Response(JSON.stringify(x), {status, headers: {'Content-Type': 'application/json'}})
     try { return json(f ? copy(f(o.body ? JSON.parse(o.body) : url.searchParams) ?? {ok: true}) : nope(only), 200) } catch (e) { return json({error: e.message}, 400) }
   }
