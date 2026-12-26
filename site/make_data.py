@@ -1,0 +1,52 @@
+"""Turn a run of the app on the invented films into site/demo.json and docs/demo/art. Usage: make_data.py state.json art-folder
+Everything in it is made up. Nothing here reads a real collection."""
+import hashlib, json, sys
+from pathlib import Path
+from PIL import Image
+HERE = Path(__file__).resolve().parent; OUT = HERE.parent / 'docs/demo/art'
+state, art = json.loads(Path(sys.argv[1]).read_text('utf8')), Path(sys.argv[2])
+OUT.mkdir(parents=True, exist_ok=True)
+uid = lambda t: hashlib.sha1(t.encode()).hexdigest()[:20]
+def shrink(src, name, width, crop=None, quality=80):
+    im = Image.open(src).convert('RGB')
+    if crop:
+        w, h = im.size; im = im.crop([int(w * crop[0]), int(h * crop[1]), int(w * crop[2]), int(h * crop[3])])
+    im.resize((width, round(im.height * width / im.width)), Image.LANCZOS).save(OUT / name, quality=quality, optimize=True, progressive=True)
+for f in art.glob('*.jpg'):
+    shrink(f, f.name, 480 if 'p' in f.stem else 1100)
+SRC = dict(id='D1:Channels', titles=4, review=False, label='Channels', path='Channels', serial='D1', kind='content', name='Film drive', sections=False, letter='D:',
+           connected=True, live=True, found=0, scanned='2026-12-24T19:27:25', count=0, seen=dict(ignored={}, skipped=[]), scanning=False, error='')
+CHANNELS = {
+    'Harbour Workshop': ('b9001', ['Rebuilding a sunken rowing boat', 'Twelve joints, one chisel', 'The lamp that came with the lighthouse', 'Steam-bending without a steam box', 'A workshop tour, finally tidy']),
+    'Small Planet Astronomy': ('b9002', ['Finding Orbit Nine with a cheap telescope', 'Why the night is not black', 'A year of the same moon', 'Photographing rings from a balcony', 'The comet nobody ordered']),
+    'Slow Road Cooking': ('b9006', ['One pan, one desert, one stew', 'Bread over an engine block', 'What to cook when it never stops raining', 'Seven soups for seven lanterns', 'Market day at the last town']),
+    'Clockwork Games': ('b9008', ['Beating the hardest map without moving', 'The puzzle that took me nine years', 'We built a city out of doors', 'Ranking every clock in the game', 'One hour of perfect jumps'])}
+SAY = [('Wren Okoro', 'I came for five minutes and stayed for the whole series.', 1840), ('paperlantern', 'The bit at the end made me pause and just look out of the window.', 962), ('Tomas V.', 'Somebody give this person a bigger workshop.', 711),
+       ('Ines Aalto', 'Saved this to watch again on a rainy Sunday.', 455), ('northbound_bus', 'Three years later and I still quote this at dinner.', 318), ('Bao', 'This is the calmest corner of the internet.', 204)]
+videos, groups, comments = [], [], {}
+for ci, (name, (pic, titles)) in enumerate(CHANNELS.items()):
+    gid = uid('channel ' + name); shrink(art / (pic + '.jpg'), f'c{gid}.jpg', 360, (.22, 0, .78, 1))
+    groups.append(dict(id=gid, kind='content', review=False, name=name, year='', src=SRC['id'], source='Channels', section='', genre='', top='', count=len(titles), extras=0, numbered=0,
+                       seasons=[], GB=round(.6 * len(titles), 2), added='2026-12-20', tv=False, channel_file=f'art/c{gid}.jpg'))
+    for i, t in enumerate(titles):
+        vid, yt = uid(name + t), f'hecdemo{ci}{i:03d}'; b = art / f'b90{(ci * 7 + i * 5 + 3) % 32:02d}.jpg'; x = .04 * i
+        shrink(b, f't{vid}.jpg', 640, (x, .02, .8 + x, .82))
+        videos.append(dict(id=vid, src=SRC['id'], source='Channels', section='', genre='', folder=name, title=t, year='', quality=['1080P', '2160P', '720P'][(ci + i) % 3], GB=.6, bytes=64, file=t + '.mp4',
+                           added=f'2026-12-{20 - i:02d}', subs=False, kind='content', group=name, gid=gid, season=0, ep=0, extra=False, part='', review=False, runs=9 + (ci * 5 + i * 7) % 34, youtube=True,
+                           by=name, date=f'2026-{11 - i:02d}-0{ci + 1}', url='https://www.youtube.com/watch?v=' + yt, about='An invented video for the demo.', thumb_file=f'art/t{vid}.jpg'))
+        k = (ci + i) % 3
+        comments[yt] = [dict(id=f'{yt}-{n}', author=a, text=s, likes=l // (i + 1), published=f'2026-0{9 - n}-1{n}T10:00:00Z', updated='', gone_since='2026-11-02' if n == 5 else None,
+                             reply_list=[dict(id=f'{yt}-{n}r', author=name, text='Thank you, that means a lot.', likes=88, published=f'2026-0{9 - n}-2{n}T10:00:00Z', updated='', gone_since=None)] if n % 2 == 0 else [])
+                        for n, (a, s, l) in enumerate(SAY[k:] + SAY[:k])]
+SRC['count'] = len(videos)
+for s in state['sources']:
+    s['letter'] = 'D:' if s['serial'] == 'D1' else 'E:'
+    s['name'] = 'Film drive' if s['serial'] == 'D1' else 'Downloads'
+keep = ('api', 'version', 'movies', 'videos', 'groups', 'media', 'lists', 'job')
+out = {k: state[k] for k in keep}
+out |= dict(server=True, kept=0, missing=[], generated='2026-12-26T12:00:00', ffmpeg=True, unread=0, checked=True, excel='', sources=[state['sources'][0], state['sources'][1], SRC, state['sources'][2]],
+            keys={k: dict(set=True, tail='demo', saved='2026-12-20T10:00:00', checked='2026-12-26T09:00:00', env=False) for k in ('tmdb', 'omdb', 'youtube')}, demoComments=comments)
+out['videos'], out['groups'] = out['videos'] + videos, out['groups'] + groups
+text = json.dumps(out, ensure_ascii=False)
+assert not any(w in text for w in ('C:\\', 'Users', 'AppData', 'N:')), 'a path from this PC got in'
+(HERE / 'demo.json').write_text(text, 'utf8'); print(len(text) // 1024, 'KB,', len(list(OUT.iterdir())), 'pictures,', sum(f.stat().st_size for f in OUT.iterdir()) // 1024, 'KB')

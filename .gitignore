@@ -1,0 +1,16 @@
+# Personal data never belongs here
+private/
+_local/
+lab/
+*.xlsx
+*.csv
+*.key
+.env*
+# Generated
+build/
+dist/
+out/
+__pycache__/
+*.pyc
+*.log
+*.tmp

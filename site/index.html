@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HEC · Home Entertainment Center</title>
+<meta name="description" content="Browse the films, shows and videos on your own drives like a streaming service. Runs on your Windows PC.">
+<meta property="og:title" content="HEC · Home Entertainment Center"><meta property="og:description" content="Your own films, browsed like a streaming service."><meta property="og:image" content="https://infernalzeus.github.io/HEC/shots/ring.jpg">
+<meta name="theme-color" content="#000000"><link rel="icon" type="image/svg+xml" href="icon.svg">
+<style>
+@font-face{font-family:Oxanium;font-weight:400 800;font-display:swap;src:url(demo/fonts/oxanium-latin.woff2) format('woff2')}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#000;color:#dfe7ee;font:17px/1.55 Oxanium,system-ui,sans-serif}
+a{color:#9fd0ff}main,footer{max-width:1120px;margin:auto;padding:0 22px}img{display:block;width:100%;height:auto;border-radius:14px}
+h1,h2,h3{line-height:1.15;color:#fff;margin:0;text-wrap:balance}h2{font-size:clamp(26px,4.4vw,38px)}h3{font-size:20px}p{margin:.6em 0;max-width:62ch}
+.brand .logo{--w:min(56vw,330px);margin:auto}/*logo*/
+.hero{padding:64px 0 34px;text-align:center}.hero h1{font-size:clamp(17px,3vw,24px);letter-spacing:.3em;font-weight:600;margin:34px 0 0;padding-left:.3em}
+.hero .say{font-size:clamp(25px,5vw,44px);line-height:1.15;color:#fff;font-weight:700;margin:26px auto 8px;max-width:20ch}.hero p{margin-inline:auto}
+.go{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:26px 0 10px}
+.btn{display:inline-block;padding:15px 24px;border-radius:12px;text-decoration:none;font-weight:700;color:#e9f4ff;border:1px solid #ffffff3a;background:#ffffff12}.btn.main{background:#9fd0ff;color:#06121f;border-color:#9fd0ff}
+.btn:hover{background:#ffffff24}.btn.main:hover{background:#c3e2ff}.btn:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.small{font-size:14.5px;color:#a3b0bc}section{padding:44px 0}
+.shot{position:relative;display:block}.pair{display:grid;grid-template-columns:1.55fr 1fr;gap:34px;align-items:center}.pair+.pair{margin-top:54px}.pair:nth-of-type(even)>.txt{order:-1}
+ol{padding:0;margin:22px 0 0;list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:22px;counter-reset:n}li{counter-increment:n;border-top:2px solid #9fd0ff;padding-top:14px}li h3:before{content:counter(n) ". "}
+details{border-top:1px solid #ffffff24;padding:15px 0}details:last-of-type{border-bottom:1px solid #ffffff24}summary{cursor:pointer;font-weight:700;color:#fff}
+footer{padding-block:34px 60px}@media(max-width:760px){.pair,ol{grid-template-columns:1fr;gap:18px}.pair:nth-of-type(even)>.txt{order:0}.hero{padding-top:44px}.btn{flex:1 1 220px;text-align:center}}
+</style></head><body><main>
+<header class="hero"><div class="brand"><!--logo--></div><h1>HOME ENTERTAINMENT CENTER</h1>
+<p class="say">Your own films, browsed like a streaming service.</p>
+<p>HEC finds the films, shows and saved videos on your drives and gives them posters, plots and scores. It runs on your Windows PC.</p>
+<div class="go"><a class="btn main" href="demo/">Try the demo</a><a class="btn" id="get" href="https://github.com/infernalzeus/HEC/releases/latest/download/HEC-Setup.exe">Download for Windows</a></div>
+<p class="small">Free. No account. Windows 10 or 11. Reading this on a phone? The demo works here; the app itself needs a PC.</p></header>
+<a class="shot" href="demo/"><img src="shots/ring.jpg" width="1600" height="900" alt="The home page: a turning ring of film posters, with the front film's plot and scores beside it"></a>
+<section>
+<div class="pair"><img src="shots/shelf.jpg" width="1600" height="900" loading="lazy" alt="Films standing in a glass bookcase, one turned to show its cover"><div class="txt"><h2>Pick a look</h2><p>A turning ring, a crate of records, a glass bookcase, a river of posters or plain rows. Any colour you like.</p></div></div>
+<div class="pair"><img src="shots/review.jpg" width="1600" height="900" loading="lazy" alt="The Review side in copper, with films waiting for a decision"><div class="txt"><h2>Sort new downloads</h2><p>Add a second folder as Review. Mark what stays, and HEC copies those films to your library, checks every copy, and sets the originals aside. It never deletes a film.</p></div></div>
+<div class="pair"><img src="shots/film.jpg" width="1600" height="900" loading="lazy" alt="A film's own window with plot, scores and a rating slider"><div class="txt"><h2>Rate it yourself</h2><p>Your score out of 100 sits next to IMDb and Rotten Tomatoes. Keep notes, a watch list, and what you have already seen, down to the episode.</p></div></div>
+</section>
+<section><h2>Start in three steps</h2><ol>
+<li><h3>Install</h3><p>Run HEC-Setup.exe and open HEC. It opens in your browser.</p></li>
+<li><h3>Choose a folder</h3><p>Pick the folder your films are in, on any drive.</p></li>
+<li><h3>Get the posters</h3><p>Paste your own free TMDB key under Settings, API keys. HEC shows you where to get it.</p></li></ol></section>
+<section><h2>Good to know</h2>
+<details><summary>Windows shows a blue warning when I run it</summary><p>HEC isn't signed with a paid certificate, so Windows doesn't know it yet. If you downloaded it from this page, choose More info, then Run anyway.</p></details>
+<details><summary>What does it do to my files?</summary><p>It reads them. The one exception is the move from Review to your library, which you start and confirm yourself.</p></details>
+<details><summary>What leaves my PC?</summary><p>Your films stay where they are. With your keys added, HEC asks TMDB and OMDb about titles, and YouTube about videos you choose. Your ratings and lists are kept only on your PC. The font previews in Settings load from Google.</p></details>
+<details><summary>Does it come with films?</summary><p>No. It shows what you already have.</p></details>
+<details><summary>How do I remove it?</summary><p>Windows Settings, Apps. Your ratings and lists stay in the folder %LOCALAPPDATA%\Home Entertainment Center until you delete it.</p></details></section></main>
+<footer class="small"><p>Films, people and scores in the demo and pictures are invented. This product uses the TMDB API but is not endorsed or certified by TMDB.</p><p><a href="https://github.com/infernalzeus/HEC">HEC on GitHub</a></p></footer>
+</body></html>
