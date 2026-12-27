@@ -1610,6 +1610,151 @@ def gaps(films=None, videos=None, groups=None):
     return dict(checked=known['checked'], series=out, shows=sorted(shows, key=lambda s: (not s['fresh'], not s['missing'])), odd=odd)
 
 
+# ---------- suggestions ----------
+# TMDB says which titles go with the ones you own. Kept in suggestions.json; what you own, rate and love decides the order each time.
+
+IDEAS = 'suggestions.json'
+GENRES = {28: 'Action', 12: 'Adventure', 16: 'Animated', 35: 'Comedy', 80: 'Crime', 18: 'Drama', 14: 'Fantasy', 27: 'Horror', 9648: 'Mystery', 10749: 'Romance', 878: 'Science Fiction', 53: 'Thriller'}
+STUDIOS = {3: 'Pixar', 6125: 'Disney Animation', 521: 'DreamWorks', 10342: 'Studio Ghibli', 6704: 'Illumination', 2251: 'Sony Animation', 11537: 'Laika', 297: 'Aardman', 41077: 'A24', 3172: 'Blumhouse'}   # studios with a style of their own; one shows up once you have two of its films
+
+
+def look_up_ideas(progress=lambda *a: None, stop=lambda: False):
+    """Ask TMDB what goes with the films and shows in your Library: similar titles, new ones of the same kind, and more from the same studios and directors."""
+    with LOCK:
+        films, _, groups = library()
+        old = read(IDEAS, {})
+    today = datetime.date.today()
+    fresh = (today - datetime.timedelta(30)).isoformat()
+    titles, seeds, lists = dict(old.get('titles', {})), {}, {}
+    mine = {('movie', str(m['tmdb_id'])): m['tmdb_title'] for m in films if m.get('tmdb_id') and not m['review']}
+    mine |= {('tv', str(g['tmdb_id'])): g['name'] for g in groups if g['tv'] and g.get('tmdb_id') and not g['review'] and g['kind'] == 'show'}
+    fatal, failed, count = [], [], [0, 0]
+
+    def keep(kind, results):
+        ids = []
+        for p in results:
+            date = p.get('release_date') or p.get('first_air_date') or ''
+            if not date or not (p.get('title') or p.get('name')):
+                continue
+            key = f"{kind}{p['id']}"
+            titles[key] = dict(title=p.get('title') or p.get('name'), date=date, vote=round(p.get('vote_average') or 0, 1), votes=p.get('vote_count') or 0, genres=p.get('genre_ids') or [],
+                               poster=p.get('poster_path') or '', plot=(p.get('overview') or '')[:260])
+            ids.append(key)
+        return ids
+
+    def seed(job):
+        (kind, number), _ = job
+        have = old.get('seeds', {}).get(kind + number)
+        if have and have['at'] >= fresh:
+            return have
+        d = tmdb_get(f'{kind}/{number}', append_to_response='recommendations,credits' if kind == 'movie' else 'recommendations')
+        return dict(at=today.isoformat(), genres=[g['id'] for g in d.get('genres', [])], studios=[c['id'] for c in d.get('production_companies', []) if c['id'] in STUDIOS],
+                    directors=[[c['id'], c['name']] for c in d.get('credits', {}).get('crew', []) if c.get('job') == 'Director'], recs=keep(kind, d.get('recommendations', {}).get('results', [])))
+
+    def discover(job):
+        key, params = job
+        if key.startswith('director-'):
+            made = {p['id']: p for p in tmdb_get(f'person/{params}/movie_credits').get('crew', []) if p.get('job') == 'Director'}
+            return keep('movie', sorted(made.values(), key=lambda p: -(p.get('vote_count') or 0))[:40])
+        return keep('movie', tmdb_get('discover/movie', **params).get('results', []))
+
+    def all_of(ask, jobs, name, put):
+        count[1] += len(jobs)
+
+        def one(job):
+            if fatal or stop():
+                return
+            try:
+                put(job, ask(job))
+            except KeyProblem as e:
+                fatal.append(e)
+            except (OSError, ValueError, KeyError) as e:
+                failed.append(name(job))
+                print('suggestions: look-up failed for', name(job), e)
+            count[0] += 1
+            progress(count[0], count[1], name(job))
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(one, jobs))
+        if fatal:
+            raise fatal[0]
+
+    all_of(seed, list(mine.items()), lambda j: j[1], lambda j, r: seeds.__setitem__(''.join(j[0]), r))
+    own = [s for k, s in seeds.items() if k.startswith('movie')]
+    genres, studios = Counter(g for s in own for g in s['genres'] if g in GENRES), Counter(c for s in own for c in s['studios'])
+    people = Counter(tuple(d) for s in own for d in s['directors'])
+    # new: what people watch now; best: the highest rated of the last three years, which finds films such as Ne Zha 2
+    jobs = [(f'{what}-{g}', {'with_genres': g, 'sort_by': by, 'primary_release_date.gte': (today - datetime.timedelta(days)).isoformat(), 'primary_release_date.lte': today.isoformat(), 'vote_count.gte': votes, 'vote_average.gte': 6.5})
+            for g, n in genres.items() if n > 4 for what, by, days, votes in (('new', 'popularity.desc', 730, 150), ('best', 'vote_average.desc', 1095, 300))]
+    jobs += [(f'studio-{c}', {'with_companies': c, 'sort_by': 'vote_count.desc', 'without_genres': 99, 'with_runtime.gte': 60}) for c, n in studios.items() if n > 1]
+    jobs += [(f'director-{number}-{name}', number) for (number, name), n in people.most_common(12) if n > 2]
+    all_of(discover, jobs, lambda j: 'new films' if j[0][:3] in ('new', 'bes') else STUDIOS[int(j[0][7:])] if j[0][:3] == 'stu' else j[0].split('-', 2)[2], lambda j, r: lists.__setitem__(j[0], r))
+    if stop():
+        seeds, lists = {**old.get('seeds', {}), **seeds}, {**old.get('lists', {}), **lists}
+    used = {k for s in seeds.values() for k in s['recs']} | {k for l in lists.values() for k in l}
+    with LOCK:
+        save(IDEAS, dict(checked=now(), seeds=seeds, lists=lists, titles={k: v for k, v in titles.items() if k in used}))
+    return count[1], len(failed)
+
+
+def ideas(films, groups, marks):
+    """Suggestions in groups, best first. Titles you own, on either side, are left out; what you rate high or watch again counts for more."""
+    known = read(IDEAS, {})
+    if not known.get('checked'):
+        return dict(checked='', groups=[], titles={})
+    T, today = known['titles'], datetime.date.today().isoformat()
+    owned = {'movie' + str(m['tmdb_id']) for m in films if m.get('tmdb_id')} | {'tv' + str(g['tmdb_id']) for g in groups if g.get('tmdb_id')}
+    names = {norm(m.get('tmdb_title') or m['title']) for m in films} | {norm(g['name']) for g in groups if g['kind'] == 'show'}
+    mine = {}
+    for kind, l in (('movie', films), ('tv', groups)):
+        for m in l:
+            if m.get('tmdb_id') and not m['review']:
+                mark = marks.get(m['id'], {})
+                weight = 1 + ((float(mark['rating']) - 60) / 40 if str(mark.get('rating', '')).replace('.', '', 1).isdigit() else 0) + (.5 if mark.get('fav') else 0)
+                mine[kind + str(m['tmdb_id'])] = (max(weight, .1), m.get('tmdb_title') or m['name'])
+    score, why = Counter(), {}
+    for key, s in known['seeds'].items():
+        if key in mine:
+            for rank, k in enumerate(s['recs']):
+                score[k] += mine[key][0] * (1 - rank / 30)
+                why.setdefault(k, []).append(mine[key])
+
+    def good(k, votes=80, vote=6.2):
+        t = T.get(k)
+        return t and k not in owned and t['date'] <= today and t['votes'] >= votes and t['vote'] >= vote and norm(t['title']) not in names
+    ranked = sorted((k for k in score if good(k)), key=lambda k: -score[k] * T[k]['vote'])
+    films_, out = [k for k in ranked if k.startswith('movie')], [('you', 'For you', '')]
+    lists = {'you': films_[:36]}
+    new = []
+    for g in GENRES:   # one people watch now, one of the highest rated, and so on
+        a, b = ([k for k in known['lists'].get(f'{what}-{g}', []) if good(k, 150)] for what in ('new', 'best'))
+        new.append((g, list(dict.fromkeys(k for i in range(max(len(a), len(b))) for k in a[i:i + 1] + b[i:i + 1]))))
+    recent = Counter(k for _, l in new for k in l)
+    lists['new'] = sorted(recent, key=lambda k: -(score[k] + recent[k]) * T[k]['vote'])[:36]
+    out.append(('new', 'New releases', ''))
+    lists['tv'] = [k for k in ranked if k.startswith('tv')][:36]
+    out.append(('tv', 'TV shows', ''))
+    size = Counter(g for key, s in known['seeds'].items() if key in mine and key.startswith('movie') for g in s['genres'])
+    for g, l in sorted(new, key=lambda x: -size[x[0]]):
+        alike, late = [k for k in films_ if g in T[k]['genres']][:24], l[:12]
+        mix = []
+        while alike or late:   # two that go with yours, then one of the newest
+            mix += alike[:2] + late[:1]
+            alike, late = alike[2:], late[1:]
+        if size[g] > 4:
+            lists[f'genre-{g}'] = list(dict.fromkeys(mix))
+            out.append((f'genre-{g}', GENRES[g], 'Genres'))
+    have = Counter(x for key, s in known['seeds'].items() if key in mine for x in [f'studio-{c}' for c in s['studios']] + [f'director-{n}-{name}' for n, name in s['directors']])
+    for key, l in sorted(known['lists'].items(), key=lambda x: (x[0][0] != 's', -have[x[0]])):
+        what, _, rest = key.partition('-')
+        if what in ('studio', 'director') and have[key] > 1:
+            lists[key] = [k for k in l if good(k, 400)][:30]
+            out.append((key, STUDIOS.get(int(rest), '') if what == 'studio' else rest.partition('-')[2], 'Studios' if what == 'studio' else 'Directors'))
+    groups_ = [dict(key=k, name=n, part=p, items=lists[k]) for k, n, p in out if len(lists[k]) > 2]
+    shown = {k for g in groups_ for k in g['items']}
+    return dict(checked=known['checked'], groups=groups_,
+                titles={k: dict(T[k], like=[n for _, n in sorted(why.get(k, []), key=lambda x: -x[0])[:2]]) for k in shown})
+
+
 def channel_video(videos):
     """The YouTube link that speaks for a content folder: from the channel the folder is named after, else from the
     channel most of its videos come from. A folder that mixes channels has none."""
@@ -1949,6 +2094,7 @@ KEPT = [
     ('sources.json', 'Your folders'),
     ('keys.json', 'Your API keys'),
     ('gaps.json', 'Films in each series, and episodes of each show'),
+    ('suggestions.json', 'Titles that go with yours'),
     ('archive', 'Older versions of your lists and scans'),
     ('catalog.json', 'Titles and details, no videos'),
     ('Browse.html', 'Page that opens without the app'),
@@ -2174,7 +2320,7 @@ class App:
                         media=self.media, ffmpeg=have_ffmpeg(), unread=unread(), checked=self.checked.is_set(),
                         sources=self.sources(), lists=read('lists.json', {'films': {}, 'wishes': []}),
                         keys=key_status(),
-                        gaps=gaps(films, videos, groups), job=self.job, excel=self.excel)
+                        gaps=gaps(films, videos, groups), ideas=ideas(films, groups, read('lists.json', {}).get('films', {})), job=self.job, excel=self.excel)
 
     def sources(self):
         return source_status(self.live, self.scanning, self.errors, self.connected, self.found)
@@ -2293,21 +2439,20 @@ class App:
         self.background(work)
         self.bump()
 
-    def run_gaps(self):
-        """Ask TMDB which films and episodes are missing. Only runs when asked."""
+    def run_gaps(self, what='gaps'):
+        """Ask TMDB which films and episodes are missing, or ('ideas') what to suggest. Only runs when asked."""
         if self.job['running']:
             raise ValueError('Another look-up is running. Wait for it or stop it first.')
         if not tmdb_key():
             raise KeyProblem('Add your TMDB key in Settings > API keys first.')
         self.stop_details = False
-        self.job = dict(running=True, done=0, total=0, current='', message='Starting…', mode='gaps', where='')
+        self.job = dict(running=True, done=0, total=0, current='', message='Starting…', mode=what, where='')
 
         def work():
             try:
-                _, failed = look_up_gaps(lambda i, n, t: self.job.update(done=i, total=n, current=t, message=''), lambda: self.stop_details or self.stopping)
-                found = gaps()
-                films = sum(len(x['missing']) for x in found['series'] if x['have'])
-                self.job.update(running=False, message=f"{films} films missing from series you have started" + (f'. {failed} look-ups failed; try again later.' if failed else ''))
+                _, failed = (look_up_ideas if what == 'ideas' else look_up_gaps)(lambda i, n, t: self.job.update(done=i, total=n, current=t, message=''), lambda: self.stop_details or self.stopping)
+                films = sum(len(x['missing']) for x in gaps()['series'] if x['have']) if what == 'gaps' else 0
+                self.job.update(running=False, message=('Suggestions are ready' if what == 'ideas' else f"{films} films missing from series you have started") + (f'. {failed} look-ups failed; try again later.' if failed else ''))
             except KeyProblem as e:
                 self.job.update(running=False, message=str(e), error=True)
             except Exception as e:  # report, never kill the server
@@ -2734,6 +2879,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == '/api/gaps':
             app.run_gaps()
+            return
+        if path == '/api/ideas':
+            app.run_gaps('ideas')
             return
         if path == '/api/match':
             m = re.search(r'(\d+)', str(body.get('tmdb', '')))

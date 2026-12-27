@@ -58,6 +58,17 @@ out['gaps'] = dict(checked='2026-12-26T09:00:00', odd=0, series=[
     dict(key='5', name='Tidewater', saga='Tidewater Universe', have=[], missing=[P(7, 'Tidewater', '2012-04-01'), P(8, 'Tidewater Rising', '2015-04-01')], soon=[], place='Action/Tidewater Universe/Tidewater (first cast)', new=True, suggest='Tidewater (first cast)')],
     shows=[dict(id=show_of('Station Zero'), fresh=True, last=[4, 6, '2026-12-19', ''], next=[4, 7, '2027-01-02', ''], missing=[dict(season=4, eps=None, count=6)]),
            dict(id=show_of('Cold Ember'), fresh=False, last=[3, 8, '2025-02-01', ''], next=None, missing=[dict(season=3, eps=None, count=8)])])
+T = lambda title, date, vote, genres, plot, like=(): dict(title=title, date=date, vote=vote, votes=900, genres=genres, poster='', plot=plot, like=list(like))
+out['ideas'] = dict(checked='2026-12-26T09:00:00', titles={
+    'movie1': T('The Paper Submarine', '2025-03-14', 7.9, [16], 'A girl folds a boat that can really dive, and follows a lost whale home.', ['Kingdom of Kites', 'Seven Lanterns']),
+    'movie2': T('Clockwork Orchard', '2024-10-02', 7.6, [16], 'Every tree in the valley bears one ticking apple. One of them stops.', ['Seven Lanterns']),
+    'movie3': T('Low Orbit', '2025-08-22', 7.2, [878], 'Two mechanics share one spacesuit and forty minutes of air.', ['Orbit Nine']),
+    'movie4': T('Harbour Lights', '2023-11-17', 7.8, [18], 'The last ferry pilot of an island learns who has been paying for the lamp.', ['Harbour of Bells', 'The Last Lighthouse']),
+    'movie5': T('The Quiet Signal', '2026-05-08', 7.4, [878], 'A radio station receives its own broadcast, one day early.', ['Orbit Nine', 'Neon Harbor']),
+    'movie6': T('Midnight Cartographers', '2026-09-18', 8.1, [12], 'They draw the maps of a city that moves at night.', ['Neon Harbor']),
+    'tv7': T('Salt Line', '2025-01-10', 8.0, [18], 'A coast guard crew keeps finding the same empty boat.', ['Station Zero'])},
+    groups=[dict(key='you', name='For you', part='', items=['movie1', 'movie6', 'movie4', 'movie5', 'movie3', 'movie2']), dict(key='new', name='New releases', part='', items=['movie6', 'movie5', 'movie3', 'movie1']), dict(key='tv', name='TV shows', part='', items=['tv7']),
+            dict(key='genre-16', name='Animated', part='Genres', items=['movie1', 'movie2']), dict(key='genre-878', name='Science Fiction', part='Genres', items=['movie5', 'movie3'])])
 for t, c in (('Neon Harbor', 'Neon Harbor Collection'), ('Seven Lanterns', 'The Lantern Stories Collection'), ('Kingdom of Kites', 'The Lantern Stories Collection'), ('Orbit Nine', 'Orbit Collection')):
     next(m for m in out['movies'] if m['title'] == t)['collection'] = c
 text = json.dumps(out, ensure_ascii=False)

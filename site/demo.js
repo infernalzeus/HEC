@@ -15,7 +15,7 @@
   const P = {
     state: () => ({...S, status: undefined}),
     status: () => ({folder: 'demo', version: S.version, checked: true, job: S.job, media: S.media, sources: S.sources, excel: '', moving, cjob}),
-    storage: () => ({folder: 'C:\\Users\\You\\AppData\\Local\\Home Entertainment Center', items: [['inventory.json', 'The files found on your drives', 9e4, 0], ['lists.json', 'Your ratings, notes, Watched and My List', 6e3, 0], ['metadata.json', 'Plots, cast and scores', 4e4, 0], ['art/', 'Posters and thumbnails', 5.3e6, 104], ['comments.sqlite', 'Archived YouTube comments', 2.1e5, 0], ['Movies.xlsx', 'Excel copy', 5.4e4, 0]].map(([name, what, size, files]) => ({name, what, size, files, changed: '2026-12-26T12:00:00'}))}),
+    storage: () => ({folder: 'C:\\Users\\You\\AppData\\Local\\Home Entertainment Center', items: [['inventory.json', 'The files found on your drives', 9e4, 0], ['lists.json', 'Your ratings, notes, Watched and Watch later', 6e3, 0], ['metadata.json', 'Plots, cast and scores', 4e4, 0], ['art/', 'Posters and thumbnails', 5.3e6, 104], ['comments.sqlite', 'Archived YouTube comments', 2.1e5, 0], ['Movies.xlsx', 'Excel copy', 5.4e4, 0]].map(([name, what, size, files]) => ({name, what, size, files, changed: '2026-12-26T12:00:00'}))}),
     drives: () => drives,
     folders: q => { const s = q.get('serial'), p = q.get('path') || '', d = drives.find(x => x.serial === s); return {serial: s, letter: d.letter, label: d.label, path: p, dirs: FOLDERS[s][p] || [], videos: FOLDERS[s][p] ? 0 : 12, kind: /show/i.test(p) ? 'show' : /channel/i.test(p) ? 'content' : 'film', split: []} },
     lists: b => { S.lists = {...b, scale: 100}; try { localStorage.hecDemoLists = JSON.stringify(S.lists) } catch {} },
@@ -23,6 +23,7 @@
     stop: b => { stop.details = b.what === 'details' },
     enrich: () => { S.job.name = 'details'; run(S.job, 6, (i, j) => { j.current = S.movies[i * 4].title }).then(() => { S.job.message = 'Every invented title already has its poster and scores'; S.job.current = '' }) },
     gaps: () => { S.job.name = 'details'; S.job.mode = 'gaps'; run(S.job, 5, (i, j) => { j.current = S.movies[i * 5].title }, 500).then(() => { S.gaps.checked = new Date().toISOString().slice(0, 19); S.version++; S.job.mode = ''; S.job.message = 'Checked. The gaps here are invented too' }) },
+    ideas: () => { S.job.name = 'details'; S.job.mode = 'ideas'; run(S.job, 5, (i, j) => { j.current = S.movies[i * 5].title }, 500).then(() => { S.ideas.checked = new Date().toISOString().slice(0, 19); S.version++; S.job.mode = ''; S.job.message = 'Checked. The suggestions here are invented too' }) },
     keys: b => b.test ? {ok: true, checked: true, keys: S.keys} : nope('The demo takes no keys. In the app you add your own free key here.'),
     comments: b => { let l = copy(said(b.id)); const all = l, q = (b.q || '').toLowerCase()
       if (q) l = l.filter(c => [c, ...c.reply_list].some(x => (x.text + x.author).toLowerCase().includes(q)))

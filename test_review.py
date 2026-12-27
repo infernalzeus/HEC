@@ -1,4 +1,5 @@
 """Regression tests using only temporary media names and local snapshots."""
+import datetime
 import json
 import tempfile
 import time
@@ -317,6 +318,33 @@ class SeriesFolderTests(unittest.TestCase):
             self.assertEqual(find('Star Wars EPISODE V -THE EMPIRE STRIKES BACK', 'Star Wars'), 1891)
             self.assertEqual(find('Star Wars The Force Awakens', 'Star Wars'), 140607)
             self.assertEqual(find('Kingdom Of Heaven Part1', 'Kingdom Of Heaven'), 5)      # here the folder does name the film
+
+
+class IdeaTests(unittest.TestCase):
+    def test_suggestions_come_from_what_you_own_and_like(self):
+        today = datetime.date.today(); late, early = (today - datetime.timedelta(40)).isoformat(), '2010-01-01'
+        hit = lambda n, title, date=early, genre=16, votes=5000: dict(id=n, title=title, release_date=date, vote_average=8, vote_count=votes, genre_ids=[genre], overview='x' * 400)
+        films = [dict(id=f'f{n}', tmdb_id=n, tmdb_title=f'Mine {n}', title=f'Mine {n}', review=n == 9) for n in (1, 2, 3, 4, 5, 9)]
+
+        def tmdb(path, **k):
+            if path.startswith('movie/'):
+                n = int(path[6:])
+                return dict(genres=[{'id': 16}], production_companies=[{'id': 3}, {'id': 999}], credits={'crew': [dict(id=7, name='A Director', job='Director')]},
+                            recommendations={'results': [hit(50, 'Liked by one')] if n == 1 else [hit(51, 'Liked by two'), hit(9, 'In Review'), hit(2, 'Mine 2')]})
+            if path.startswith('person/'):
+                return {'crew': [dict(hit(60 + n, f'Directed {n}'), job='Director') for n in range(4)] + [dict(hit(70, 'Only wrote'), job='Writer')]}
+            if 'with_companies' in k:
+                return {'results': [hit(80 + n, f'Studio {n}') for n in range(3)]}
+            return {'results': [hit(90, 'Brand new', late), hit(91, 'Not out', '2999-01-01'), hit(92, 'Nobody saw it', late, votes=3)]}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(shelf, 'P', Path(tmp)), patch.object(shelf, 'library', return_value=(films, [], [])), patch.object(shelf, 'tmdb_get', side_effect=tmdb) as asked:
+            self.assertEqual(shelf.ideas(films, [], {})['groups'], [])      # nothing before you ask
+            shelf.look_up_ideas(); n = asked.call_count
+            of = lambda marks: {g['name']: [out['titles'][k]['title'] for k in g['items']] for out in [shelf.ideas(films, [], marks)] for g in out['groups']}
+            plain = of({})
+            self.assertEqual(plain['Animated'], ['Liked by two', 'Liked by one', 'Brand new'])
+            self.assertEqual(plain['Pixar'], ['Studio 0', 'Studio 1', 'Studio 2']); self.assertEqual(plain['A Director'], [f'Directed {n}' for n in range(4)])
+            self.assertEqual(of({f'f{n}': {'rating': '10'} for n in (2, 3, 4, 5)} | {'f1': {'rating': '100', 'fav': True}})['Animated'][0], 'Liked by one')      # your ratings decide the order
+            shelf.look_up_ideas(); self.assertEqual(asked.call_count - n, 4)      # films already asked about this month are not asked again
 
 
 class ChannelTests(unittest.TestCase):
