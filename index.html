@@ -86,7 +86,7 @@ body.review #bucket .thumb{transform:translateX(100%)}
 #bucket button:hover{color:var(--text)}#bucket button.on{color:#fff}
 #bucket small{padding:1px 6px;border-radius:5px;background:#ffffff1a;font-size:11px;letter-spacing:0}#bucket .on small{background:#ffffff2b}
 .tools{display:flex;align-items:center;gap:8px}
-.search{display:flex;align-items:center;gap:8px;height:38px;padding:0 10px;border-radius:999px;border:1px solid transparent;transition:border-color .25s,background .25s,width .35s var(--ease);width:38px;overflow:hidden;cursor:text}
+.search{display:flex;align-items:center;gap:8px;height:38px;padding:0 10px;border-radius:8px;border:1px solid transparent;transition:border-color .25s,background .25s,width .35s var(--ease);width:38px;overflow:hidden;cursor:text}
 .search.open,.search:focus-within{width:min(300px,52vw);background:#000000cc;border-color:var(--line)}
 .search input{background:none;border:0;outline:0;width:100%;min-width:0}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
@@ -136,7 +136,7 @@ body.review #bucket .thumb{transform:translateX(100%)}
 .rows{position:relative;margin-top:clamp(-120px,-12vh,-60px);padding-bottom:30px;z-index:2}
 .row{margin:0 0 10px}
 .row.in{animation:rise .35s var(--ease) backwards}
-.rows.still .row{transition:none}
+.rows.still .row{transition:none}.row{content-visibility:auto;contain-intrinsic-size:auto 330px}/* rows off screen cost nothing: without this every mouse move searched all 14,000 elements below Home */
 .row h3{display:flex;align-items:baseline;gap:10px;margin:0;padding:0 var(--pad);font:600 18px var(--display);letter-spacing:.01em}
 .row h3 small{color:var(--dim);font-size:13px;font-weight:600}
 .row h3 button{margin-left:auto;color:var(--muted);font-size:13px;font-weight:600;opacity:0;transition:opacity .2s}
@@ -297,7 +297,7 @@ details>summary{cursor:pointer;width:fit-content;color:var(--muted);font-size:13
 .src{display:grid;gap:8px}
 .box>.top{display:flex;align-items:center;gap:10px}
 .src .top strong{font:700 18px var(--display)}.src .top>.chip{margin-left:auto}.fetch .top>.chip{margin-left:0}.fetch .top strong{font-size:15px}
-.chip{padding:2px 8px;border-radius:999px;background:#ffffff12;font-size:12px;font-weight:700;color:var(--muted)}
+.chip{padding:2px 8px;border-radius:5px;background:#ffffff12;font-size:12px;font-weight:700;color:var(--muted)}
 .chip.ok{background:#3ecf8e22;color:var(--ok)}.chip.busy{background:#f5b64222;color:var(--warn)}
 .src .path{font:12px Consolas,ui-monospace,monospace;color:var(--muted);overflow-wrap:anywhere}
 .src .err{color:var(--bad);font-size:13px}
@@ -319,7 +319,7 @@ details>summary{cursor:pointer;width:fit-content;color:var(--muted);font-size:13
 .field{display:grid;gap:6px;margin-bottom:12px}
 .field>span{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chips button{padding:4px 10px;border-radius:999px;border:1px solid var(--line);font-size:13px;transition:background .2s,border-color .2s}
+.chips button{padding:4px 10px;border-radius:7px;border:1px solid var(--line);font-size:13px;transition:background .2s,border-color .2s}
 .chips button:hover,.chips button.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 11%,transparent)}
 .check{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted);margin-bottom:12px}
 .check input{margin-top:3px;accent-color:var(--acc)}
@@ -339,7 +339,7 @@ details>summary{cursor:pointer;width:fit-content;color:var(--muted);font-size:13
 /* drive strip */
 #strip{display:flex;align-items:center;gap:8px;order:9;flex-basis:100%;min-width:0;overflow-x:auto;scrollbar-width:none;font-size:13px;color:var(--muted);white-space:nowrap}
 #strip em{padding:1px 7px;border-radius:4px;background:#ffffff14;font:600 11px var(--display);letter-spacing:.05em;color:#c9d3dd}
-#strip .where{display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:999px;background:#ffffff12;transition:background .2s}
+#strip .where{display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:8px;background:#ffffff12;transition:background .2s}
 #strip button.where:hover{background:#ffffff22}
 #strip b{color:var(--text);font-weight:600}
 #strip .off,#strip .off b{color:#ffd27a}
@@ -419,11 +419,11 @@ details>summary{cursor:pointer;width:fit-content;color:var(--muted);font-size:13
 .flow-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:12px}
 .flow-head h3{margin:0;font:700 22px var(--display);letter-spacing:.02em}
 .flow-pick{display:flex;flex-wrap:wrap;gap:5px}
-.flow-pick button{padding:5px 12px;border-radius:999px;background:linear-gradient(180deg,#ffffff1c,#ffffff08 50%,#ffffff10);box-shadow:inset 0 1px 0 #ffffff33,inset 0 0 0 1px #ffffff1a;color:var(--muted);font-weight:600;font-size:13px;transition:color .2s,box-shadow .25s}
+.flow-pick button{padding:5px 12px;border-radius:7px;background:linear-gradient(180deg,#ffffff1c,#ffffff08 50%,#ffffff10);box-shadow:inset 0 1px 0 #ffffff33,inset 0 0 0 1px #ffffff1a;color:var(--muted);font-weight:600;font-size:13px;transition:color .2s,box-shadow .25s}
 .flow-pick button:hover{color:var(--text);box-shadow:inset 0 1px 0 #ffffff59,inset 0 0 0 1px #ffffff3d}.flow-pick button small{opacity:.6;margin-left:3px}
 .flow-pick button:disabled{opacity:.4;pointer-events:none}.flow-pick button.on{background:var(--glass);color:#fff;box-shadow:var(--rim)}
 .flow-pos{margin-left:auto;color:var(--dim);font-size:13px}.flow-pos b{color:var(--text)}
-.mix{background:var(--steel);display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 55%,transparent);color:var(--acc2);font:600 13px var(--sans);vertical-align:middle;transition:background .2s}.flat-sec .mix{margin-left:8px}.mix svg{width:14px;height:14px}.mix:hover,.mix.on{background:color-mix(in srgb,var(--acc) 22%,transparent)}
+.mix{background:var(--steel);display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:7px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 55%,transparent);color:var(--acc2);font:600 13px var(--sans);vertical-align:middle;transition:background .2s}.flat-sec .mix{margin-left:8px}.mix svg{width:14px;height:14px}.mix:hover,.mix.on{background:color-mix(in srgb,var(--acc) 22%,transparent)}
 .flow-head .all{color:var(--acc2);font-weight:700;font-size:13px}
 .flow-body{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(330px,1fr);gap:16px;height:400px}
 .deck{--w:140px;--h:210px;position:relative;height:400px;overflow:hidden;border-radius:16px;outline:none;touch-action:pan-y;user-select:none;
@@ -491,7 +491,7 @@ details>summary{cursor:pointer;width:fit-content;color:var(--muted);font-size:13
 .preview::after{content:"";position:absolute;inset:0;z-index:2;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px #ffffff14;transition:box-shadow .3s}
 .preview:hover,.preview:focus-visible{outline:none;box-shadow:0 0 34px color-mix(in srgb,var(--acc) 45%,transparent)}.preview:hover::after,.preview:focus-visible::after{box-shadow:inset 0 0 0 2px var(--acc2),inset 0 0 26px color-mix(in srgb,var(--acc) 30%,transparent)}
 .pv-bg img{transition:transform 1.2s cubic-bezier(.2,.7,.2,1)}.preview:hover .pv-bg img{transform:scale(1.05)}
-.pv-open{position:absolute;right:14px;top:14px;z-index:3;display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:var(--glass);color:#fff;box-shadow:var(--rim);font:700 12px var(--display);opacity:0;transform:translateY(-6px);transition:opacity .25s,transform .25s;pointer-events:none}.pv-open svg{width:14px;height:14px}
+.pv-open{position:absolute;right:14px;top:14px;z-index:3;display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:7px;background:var(--glass);color:#fff;box-shadow:var(--rim);font:700 12px var(--display);opacity:0;transform:translateY(-6px);transition:opacity .25s,transform .25s;pointer-events:none}.pv-open svg{width:14px;height:14px}
 .preview:hover .pv-open,.preview:focus-visible .pv-open{opacity:1;transform:none}
 .pv-bg{position:absolute;inset:0;z-index:-2}.pv-bg>div{position:absolute;inset:0;opacity:0;transition:opacity .45s}.pv-bg>div.on{opacity:1}
 .pv-bg img,.pv-bg .gen{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%}
@@ -599,7 +599,7 @@ details>summary{cursor:pointer;width:fit-content;color:var(--muted);font-size:13
 .you-strip .watch{display:flex;align-items:center;gap:12px;text-align:left;border-radius:12px;padding:4px 10px 4px 4px;transition:background .2s}
 .you-strip .watch:hover{background:#ffffff0d}
 .you-strip .watch b{display:block;font:700 18px var(--display)}.you-strip .watch small,.you-strip .rate small{color:var(--muted);font-size:12px}
-.you-strip .ring{position:relative;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;padding:3px;
+.you-strip .ring{flex:none;position:relative;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;padding:3px;
   background:conic-gradient(var(--ok) calc(var(--p)*1%),#ffffff1a 0);transition:background .4s}
 .you-strip .ring::before{content:"";position:absolute;inset:3px;border-radius:50%;background:#12171d}
 .you-strip .ring>*{position:relative;color:var(--ok);font:700 13px var(--display);font-style:normal}.you-strip .ring svg{width:18px;height:18px;stroke-width:3}
@@ -645,7 +645,7 @@ details>summary{cursor:pointer;width:fit-content;color:var(--muted);font-size:13
 
 /* toasts */
 #toasts{position:fixed;left:50%;bottom:22px;z-index:60;display:grid;gap:8px;transform:translateX(-50%);pointer-events:none}
-.toast{padding:10px 18px;border-radius:999px;background:#f3efe6;color:#111;font-weight:600;font-size:13px;box-shadow:0 10px 30px #000a;animation:toast .35s var(--ease) both;white-space:nowrap}
+.toast{padding:10px 18px;border-radius:10px;background:#f3efe6;color:#111;font-weight:600;font-size:13px;box-shadow:0 10px 30px #000a;animation:toast .35s var(--ease) both;white-space:nowrap}
 .toast.bad{background:var(--bad);color:#fff}
 .toast.out{animation:toast .3s reverse both}
 @keyframes toast{from{opacity:0;transform:translateY(16px) scale(.96)}}
@@ -682,7 +682,7 @@ footer{padding:30px var(--pad) 50px;color:var(--dim);font-size:12px;border-top:1
 .library-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:0}
 .library-grid .src{margin:0;min-width:0;align-content:start;overflow-wrap:anywhere}
 .library-grid .top,.tabs{flex-wrap:wrap}
-#strip .stop{height:22px;padding:0 9px;border-radius:999px;background:#ffffff1c;color:var(--text);font-weight:600}#strip .stop:hover{background:#ffffff33}
+#strip .stop{height:22px;padding:0 9px;border-radius:6px;background:#ffffff1c;color:var(--text);font-weight:600}#strip .stop:hover{background:#ffffff33}
 #strip button:disabled{opacity:.5}
 .history{overflow-wrap:anywhere}
 .history summary{cursor:pointer;font-weight:600}
@@ -701,7 +701,7 @@ footer{padding:30px var(--pad) 50px;color:var(--dim);font-size:12px;border-top:1
 .pk-night{display:grid;grid-template-columns:400px minmax(0,1fr);gap:20px 34px;align-items:start}
 .pk-f{display:grid;grid-template-columns:86px minmax(0,1fr) 62px;gap:9px 12px;align-items:center;font-size:13px}.pk-f>b{font:600 13px var(--display);color:var(--muted)}.pk-f output{text-align:right;font:700 13px var(--display);color:var(--muted)}.pk-f output.set{color:var(--acc2)}
 .pk-f input[type=range]{width:100%;accent-color:var(--acc)}.pk-opts{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:5px}
-.pk-opts button{padding:3px 10px;border-radius:999px;box-shadow:inset 0 0 0 1px #ffffff24;color:var(--muted);font-size:13px;transition:background .2s}.pk-opts button:hover{color:var(--text)}.pk-opts button.on{background:var(--glass);color:#fff;box-shadow:var(--rim);font-weight:700}
+.pk-opts button{padding:3px 10px;border-radius:7px;box-shadow:inset 0 0 0 1px #ffffff24;color:var(--muted);font-size:13px;transition:background .2s}.pk-opts button:hover{color:var(--text)}.pk-opts button.on{background:var(--glass);color:#fff;box-shadow:var(--rim);font-weight:700}
 .pk-out{min-width:0}.pk-sort{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:0 0 12px;color:var(--muted);font-size:13px}.pk-go{display:flex;align-items:center;gap:12px;margin-top:14px}.pk-go b{color:var(--text)}
 .pk-night .pk-hand.all{--card:150px;display:grid;perspective:none}.pk-hand{display:flex;flex-wrap:wrap;gap:18px;min-height:300px;perspective:1300px}
 .pk-card{position:relative;width:184px;height:276px;transform-style:preserve-3d;animation:pk-deal .7s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i) * .13s);transition:transform .8s cubic-bezier(.3,.7,.2,1);cursor:pointer}
@@ -716,7 +716,7 @@ footer{padding:30px var(--pad) 50px;color:var(--dim);font-size:12px;border-top:1
 .gaprow{display:flex;flex-wrap:wrap;gap:14px;--card:clamp(108px,10.5vw,148px)}.gaprow .card{width:var(--card)}
 .sleeve{width:var(--card,130px);aspect-ratio:2/3;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;padding:12px;border-radius:8px;border:1.5px dashed #ffffff4a;background:linear-gradient(160deg,#ffffff0d,#ffffff03);text-align:left}
 .sleeve b{font:700 15px/1.25 var(--display);color:var(--text);overflow-wrap:anywhere}.sleeve span{color:var(--muted);font-size:13px}.sleeve em{font:700 11px var(--display);letter-spacing:.07em;font-style:normal;color:#ffb36b;margin-bottom:auto}.sleeve.soon em{color:var(--acc2)}
-.sleeve button{align-self:flex-start;margin-top:4px;padding:4px 9px;border-radius:999px;box-shadow:inset 0 0 0 1px #ffffff30;color:var(--text);font-size:12px}.sleeve button:hover{background:#ffffff1c}.more .track>.sleeve{--card:clamp(110px,12vw,150px);flex:none}
+.sleeve button{align-self:flex-start;margin-top:4px;padding:4px 9px;border-radius:6px;box-shadow:inset 0 0 0 1px #ffffff30;color:var(--text);font-size:12px}.sleeve button:hover{background:#ffffff1c}.more .track>.sleeve{--card:clamp(110px,12vw,150px);flex:none}
 .ideas{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(140px,12vw,190px),1fr));gap:26px 16px}
 .idea{position:relative;display:flex;flex-direction:column;gap:4px;min-width:0}.idea>a{position:relative;display:block;aspect-ratio:2/3;margin-bottom:6px;border-radius:10px;overflow:hidden;background:linear-gradient(160deg,#ffffff12,#ffffff04)}.idea>a::after{content:"";position:absolute;inset:0;border:1.5px dashed #ffffff66;border-radius:inherit;pointer-events:none}
 .idea>a>i{position:absolute;inset:auto 12px 12px;font:700 15px/1.25 var(--display);color:var(--text)}.idea img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -1335,7 +1335,7 @@ function build(F) {
     for (const z of $$('.zone', d)) z.onclick = e => { e.stopPropagation(); if (F.dragged) return; const by = z.classList.contains('r') ? 1 : -1; crateRest(F, null, 0); F.pan = (F.pan ?? F.cam) + by * wide * .6; F.jump = performance.now(); F.far = true; kickRings() }
     F.cells = $$('.sl', d); F.run = $('.run', d); F.next = performance.now() + CYCLE; select(F, 0, true); pickFirst(F); cratePose(F)
     let drag = null
-    d.onpointerdown = e => { if (!e.button && loop) drag = {x: e.clientX, cam: F.cam, id: e.pointerId, moved: false} }
+    d.onpointerdown = e => { F.down = e.target.closest('.zone') ? null : crateAt(F, e); if (!e.button && loop) drag = {x: e.clientX, cam: F.cam, id: e.pointerId, moved: false} }
     d.onpointermove = e => {
       if (drag) { const dx = e.clientX - drag.x; if (!drag.moved && Math.abs(dx) > 6) { drag.moved = true; crateRest(F, null, 0); d.setPointerCapture(drag.id) } if (drag.moved) { F.cam = F.pan = drag.cam - dx; F.cv = 0; cratePose(F) } return }
       const z = e.target.closest('.zone'); F.edge = !z ? 0 : z.classList.contains('r') ? 1 : -1   // only the arrows slide the row; empty space never does
@@ -1413,8 +1413,8 @@ const modN = (F, v) => ((v % F.N) + F.N) % F.N
 const crateX = (F, v) => { let x = v * F.gap - F.cam; for (const [u, [o]] of F.open) if (u < v) x += F.room(o); return x }
 /** Which place is under the mouse, from where things are drawn: the topmost one at that x. Judged by x, so a title that has risen does not slip from under the pointer. */
 function crateAt(F, e) {
-  const r = F.deck.getBoundingClientRect(), px = e.clientX - r.left, y = r.bottom - e.clientY; if (y < 30 || y > F.cells[0].offsetHeight + 100) return null
-  for (let k = F.cells.length - 1; k >= 0; k--) { const v = F.lo + k, x = crateX(F, v), o = F.open.get(v)?.[0] || 0; if (px >= x) return px < x + (F.shelf ? F.gap : F.own) + (F.shelf ? F.room(o) : 0) && (y < F.cells[0].offsetHeight + 40 || o > .5) ? v : null }
+  const r = F.deck.getBoundingClientRect(), px = e.clientX - r.left, top = F.cells[0].offsetHeight + (F.shelf ? 62 : 38), y = r.bottom - e.clientY; if (y < 30 || y > top + 60) return null   // top: where a closed title ends
+  for (let k = F.cells.length - 1; k >= 0; k--) { const v = F.lo + k, x = crateX(F, v), o = F.open.get(v)?.[0] || 0; if (px >= x) return px < x + (F.shelf ? F.gap : F.own) + (F.shelf ? F.room(o) : 0) && (y < top + 4 || o > .5) ? v : null }
   return null
 }
 /** The mouse is on place v (or on none): act once it has stayed there for `ms`. */
@@ -1454,7 +1454,7 @@ function cratePose(F) {
 /** Glide v towards a goal without overshoot; `time` is roughly how long it takes. Returns [value, speed]. */
 function glide(v, sp, goal, time, dt) { const w = 2 / time, x = w * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x), ch = v - goal, t = (sp + w * ch) * dt; return [goal + (ch + t) * e, (sp - w * t) * e] }
 function crateStep(F, dt) {
-  const goal = F.hover ?? F.goal, hold = F.hover != null, x0 = hold ? crateX(F, goal) : 0
+  const goal = F.hover ?? F.goal, pin = F.held && !F.edge && F.pan == null ? F.cand ?? F.hover : F.hover, hold = pin != null, x0 = hold ? crateX(F, pin) : 0   // pin: the title under the mouse, also before it opens
   if (!F.open.has(goal)) F.open.set(goal, [0, 0])
   let busy = false
   for (const [v, a] of F.open) {
@@ -1466,9 +1466,11 @@ function crateStep(F, dt) {
   let to = F.cam
   if (F.still != null) to = F.still
   else if (hold) {   // the title under the mouse keeps its place while the others make room; it only moves if it would be cut off at an end
-    F.cam += crateX(F, goal) - x0
-    const x = goal * F.gap - F.cam + [...F.open].reduce((t, [v, [o]]) => t + (v < goal ? F.room(o) : 0), 0), w = F.shelf ? F.own + F.extra : F.W
-    to = F.cam + (x < 70 ? x - 70 : x + w > F.wide - 70 ? x + w - F.wide + 70 : 0)
+    F.cam += crateX(F, pin) - x0
+    if (pin !== goal) { to = F.cam; F.cv = 0 } else {
+      const x = goal * F.gap - F.cam + [...F.open].reduce((t, [v, [o]]) => t + (v < goal ? F.room(o) : 0), 0), w = F.shelf ? F.own + F.extra : F.W
+      to = F.cam + (x < 70 ? x - 70 : x + w > F.wide - 70 ? x + w - F.wide + 70 : 0)
+    }
   } else if (F.pan != null && (F.held || F.dragged)) to = F.pan
   else if (!F.held || F.keys) {
     F.pan = null; to = F.goal * F.gap - F.wide * .36
@@ -1496,7 +1498,7 @@ function pickFirst(F) {
     if (e.target.closest('.zone')) return   // the arrows have their own click
     const c = e.target.closest('.sl,.rv')
     if (F.crate) {
-      const v = e.detail ? crateAt(F, e) : c?._v; e.stopPropagation(); e.preventDefault(); if (v == null) return
+      const v = e.detail ? F.down ?? crateAt(F, e) : c?._v; e.stopPropagation(); e.preventDefault(); if (v == null) return
       F.next = performance.now() + CYCLE; F.keys = false
       if (v === F.v) return openModal(F.items[modN(F, v)].id)
       return crateRest(F, v, 0)
@@ -2676,18 +2678,21 @@ function commentsBox(m) {
   const run = cjob.running && cjob.id === m.id, other = cjob.running && cjob.id !== m.id
   return `<section class="comments" data-cbox="${esc(m.id)}"><h4>YouTube comments</h4>
     <p class="cstat">${commentStat()}</p>
-    <div class="row-btns">${run ? `<button class="btn sm" data-cstop>${ic('x')} Stop</button>` : `
+    <div class="row-btns">${run ? `<button class="btn sm" data-cstop ${cjob.stopping ? 'disabled' : ''}>${ic('x')} ${cjob.stopping ? 'Stopping…' : 'Stop'}</button>` : `
       <button class="btn sm acc" data-cfetch="${esc(m.id)}" ${other ? 'disabled' : ''}>${ic('down')} Get new comments</button>
       <button class="btn sm ghost" data-cfetch="${esc(m.id)}" data-full="1" ${other ? 'disabled' : ''} title="Reads every comment again: updates likes, keeps edits, marks removed ones">${ic('refresh')} Re-check all</button>`}
       <select data-csort aria-label="Order"><option value="top">Most liked</option><option value="new" ${cv.sort === 'new' ? 'selected' : ''}>Newest</option><option value="old" ${cv.sort === 'old' ? 'selected' : ''}>Oldest</option></select>
       <input class="input csearch" data-csearch placeholder="Search comments and replies" value="${esc(cv.q)}"></div>
-    ${run ? `<p class="note">Fetching… ${(cjob.new || 0).toLocaleString()} new so far · ${(cjob.calls || 0).toLocaleString()} requests. You can close this window; it carries on.</p>` : cjob.id === m.id && cjob.message ? `<p class="note">${esc(cjob.message)}</p>` : ''}
+    ${run ? `<p class="note" data-cnow>${commentNow()}</p>${cjob.total ? `<div class="bar"><i style="width:${Math.min(100, commentsKept() / cjob.total * 100).toFixed(1)}%"></i></div>` : ''}` : cjob.id === m.id && cjob.message ? `<p class="note">${esc(cjob.message)}</p>` : ''}
     ${other ? '<p class="note">Another video is being fetched right now.</p>' : ''}
     <div class="clist" aria-live="polite">${commentList()}</div></section>`
 }
+const commentsKept = () => cv.counts ? cv.counts.comments + cv.counts.replies : 0
+const commentNow = () => `Getting comments: <b>${(cjob.new || 0).toLocaleString()}</b> new so far${cjob.total ? `, ${commentsKept().toLocaleString()} of about ${cjob.total.toLocaleString()} saved` : ''}. You can close this window; it carries on.`
 function commentStat() {
   const c = cv.counts
   if (!c) return 'Reading the archive…'
+  if (!c.comments && cjob.running && cjob.id === cv.id) return 'The first ones appear here in a few seconds.'
   if (!c.comments) return 'Nothing archived for this video yet. <b>Get new comments</b> saves every comment and reply, and keeps them.'
   const when = cv.video?.last_fetched ? ' · updated ' + new Date(cv.video.last_fetched).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'}) : ''
   return `<b>${c.comments.toLocaleString()}</b> comments and <b>${c.replies.toLocaleString()}</b> replies archived${c.gone ? ` · ${c.gone.toLocaleString()} since removed from YouTube` : ''}${when}`
@@ -2703,19 +2708,19 @@ function commentList() {
 }
 async function loadComments(more = false) {
   const id = cv.id; if (!id) return
-  if (cv.busy) { cv.again = more ? cv.again || 'more' : 'fresh'; return }   // run once more when the current one ends
+  if (cv.busy) { if (more !== 'counts') cv.again = more ? cv.again || 'more' : 'fresh'; return }   // run once more when the current one ends
   cv.busy = true
   try {
-    const r = await api('comments', {id, sort: cv.sort, q: cv.q, offset: more ? cv.list.length : 0, limit: 50})
+    const r = await api('comments', {id, sort: cv.sort, q: cv.q, offset: more ? cv.list.length : 0, limit: 50}); cv.at = cjob.new
     if (cv.id !== id) return
-    Object.assign(cv, {list: more ? cv.list.concat(r.comments) : r.comments, total: r.total, counts: r.counts, video: r.video})
+    if (more === 'counts') Object.assign(cv, {counts: r.counts, total: r.total}); else Object.assign(cv, {list: more ? cv.list.concat(r.comments) : r.comments, total: r.total, counts: r.counts, video: r.video})
   } catch (err) { cv.counts = cv.counts || {comments: 0, replies: 0, gone: 0}; toast(err.message, true) }
   finally { cv.busy = false }
   paintComments()
   if (cv.again && cv.id === id) { const m = cv.again === 'more'; cv.again = ''; loadComments(m) }
 }
 function paintComments() {
-  const box = $('.comments[data-cbox]'); if (!box || box.dataset.cbox !== cv.id) return
+  const box = $('.comments[data-cbox]'); if (!box || box.dataset.cbox !== cv.id || $('button:active', box)) return
   const m = byId(cv.id); if (!m) return
   const focus = document.activeElement?.matches?.('[data-csearch]'), pos = focus && document.activeElement.selectionStart
   const open = [...box.querySelectorAll('.replies[open]')].map(d => [...box.querySelectorAll('.replies')].indexOf(d))
@@ -2739,7 +2744,7 @@ async function poll() {
     const srcKey = JSON.stringify(s.sources.map(x => [x.id, x.label, x.review, x.connected, x.scanning, x.count, x.scanned, x.error]))
     const jobChanged = JSON.stringify([s.job, s.media]) !== JSON.stringify([job, media]), ended = job.running && !s.job.running
     const scanned = sources.filter(x => x.scanning).map(x => x.id), on = l => l.filter(x => x.connected).map(x => x.id).join(), moved = on(sources) !== on(s.sources)
-    const wasMoving = moving.running; sources = s.sources.map(sourceLabel); job = s.job; media = s.media || {}; excel = s.excel; checked = s.checked; moving = s.moving || {}; const wasC = cjob.running; cjob = s.cjob || {}; if (wasC && !cjob.running) loadSaid(); if (cjob.id && cjob.id === cv.id && modalId === cv.id) { if (wasC && !cjob.running) loadComments(); else if (cjob.running || wasC) paintComments() }
+    const wasMoving = moving.running; sources = s.sources.map(sourceLabel); job = s.job; media = s.media || {}; excel = s.excel; checked = s.checked; moving = s.moving || {}; const wasC = cjob.running; cjob = s.cjob || {}; if (wasC && !cjob.running) loadSaid(); if (cjob.id && cjob.id === cv.id && modalId === cv.id) { if (wasC && !cjob.running) loadComments(); else if (cjob.running) { if (cjob.new === cv.at) paintComments(); else loadComments(cv.list.length > 50 || $('.comments .replies[open]') ? 'counts' : false) }   /* new ones show as they come; while you read on or have replies open, only the numbers change */ }
     if (wasMoving && !moving.running && moving.message) toast(moving.message, moving.error)
     if (ended) toast(job.message || 'Finished', job.error)
     if (s.version !== version) { load(await api('state')); dirty = true; redraw() } else if (moved) redraw()
@@ -2782,10 +2787,10 @@ document.addEventListener('click', async e => {
   if (d.view) return go(d.view, {filter: {...NO_FILTER}})
   if (d.history) { closeDrawer(); return openModal(d.history) }
   if (d.cfetch) {
-    try { cjob = await api('comments/fetch', {id: d.cfetch, full: !!d.full}); paintComments(); toast(d.full ? 'Re-checking every comment…' : 'Getting new comments…') } catch (err) { toast(err.message, true) }
+    try { cjob = await api('comments/fetch', {id: d.cfetch, full: !!d.full}); paintComments(); toast(d.full ? 'Re-checking every comment…' : 'Getting new comments…'); setTimeout(poll, 900) } catch (err) { toast(err.message, true) }
     return
   }
-  if (d.cstop !== undefined) { try { await api('comments/stop'); toast('Stopping after this page…') } catch (err) { toast(err.message, true) } return }
+  if (d.cstop !== undefined) { try { await api('comments/stop', {}); cjob.stopping = true; paintComments(); setTimeout(poll, 600) } catch (err) { toast(err.message, true) } return }
   if (d.cmore !== undefined) return loadComments(true)
   if (d.play || d.reveal) {
     e.stopPropagation()

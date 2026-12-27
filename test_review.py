@@ -152,8 +152,29 @@ class CommentTests(unittest.TestCase):
             if endpoint == 'comments':
                 n = store['replies'][q['parentId']]
                 return dict(items=[c(f"{q['parentId']}.r{k}", 'Reply') for k in range(n)])
+            if endpoint == 'videos':
+                return dict(items=[dict(statistics=dict(commentCount=str(len(store['threads']) + sum(store['replies'].values()))))])
             raise AssertionError(endpoint)
         return ask
+
+    def test_a_stopped_fetch_keeps_what_it_has_and_goes_on_later(self):
+        store = dict(threads=list('abcdef'), replies={'a': 9, 'e': 8}, text={}, likes={})
+        with tempfile.TemporaryDirectory() as tmp, patch.object(shelf, 'P', Path(tmp)), \
+                patch.object(shelf, 'find_row', return_value={'kind': 'content', 'src': 's', 'title': 'Clip'}), \
+                patch.object(shelf, 'load_keys', return_value={'youtube': 'x'}), \
+                patch.object(shelf, 'youtube_request', side_effect=self.fake_youtube(store)) as ask:
+            shelf.save('media.json', {'v': {'url': 'https://www.youtube.com/watch?v=abcdefghijk'}})
+            halt, told = [], []
+            def progress(**k):
+                told.append(k['new']); halt.append(1)      # pressed right after the first page came in
+            part = shelf.archive_comments('v', stop=lambda: bool(halt), progress=progress, pause=0)
+            self.assertFalse(part['finished'])
+            self.assertEqual(shelf.comment_page('v')['counts'], dict(comments=2, replies=5, gone=0))      # saved at once: two comments and the five replies YouTube includes
+            self.assertEqual(told[0], 7)
+            rest = shelf.archive_comments('v', pause=0)
+            self.assertTrue(rest['finished']); self.assertEqual(rest['total'], 23)
+            self.assertEqual(shelf.comment_page('v')['counts'], dict(comments=6, replies=17, gone=0))      # nothing skipped, also not the replies that were cut off
+            calls = ask.call_count; shelf.archive_comments('v', pause=0); self.assertEqual(ask.call_count - calls, 1)
 
     def test_archive_keeps_everything_once(self):
         store = dict(threads=['a', 'b', 'c'], replies={'b': 2, 'c': 12}, text={}, likes={})

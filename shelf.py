@@ -916,6 +916,8 @@ def cdb():
     con.execute('pragma journal_mode=wal')   # the dashboard can read while a fetch is writing
     con.execute('pragma synchronous=normal')
     con.executescript(SCHEMA)
+    if 'partial' not in {r['name'] for r in con.execute('pragma table_info(videos)')}:
+        con.execute('alter table videos add column partial integer default 0')   # 1 while a fetch has not reached the end
     return con
 
 
@@ -980,56 +982,77 @@ def keep_comment(con, c, vid, parent, seen, counts):
 
 def archive_comments(row_id, full=False, stop=lambda: False, progress=lambda **k: None, pause=.15):
     """Fetch a video's comments and replies into the archive. Without `full`, it stops at the first page that has
-    nothing new (comments come newest first). `full` reads everything: updates likes, finds edits and removals."""
+    nothing new (comments come newest first). `full` reads everything: updates likes, finds edits and removals.
+    Everything is saved as it comes in, so the page can show it and a stop loses nothing; the next run goes on past what is there."""
     row, vid = video_of(row_id)
     key = load_keys().get('youtube')
     media = read('media.json', {}).get(row_id, {})
     seen = now()
-    counts = dict(new=0, edited=0, calls=0, threads=0)
+    counts = dict(new=0, edited=0, calls=0, threads=0, total=0)
     con = cdb()
     con.execute('create temp table if not exists seen_now(id text primary key)')
+
+    def ask(endpoint, **params):
+        counts['calls'] += 1
+        return youtube_request(key, endpoint, **params)
+
+    def replies_of(parent):   # only asks; saving happens on this function's caller, one thread at a time
+        out, token = [], ''
+        while not stop():
+            page = ask('comments', part='snippet', parentId=parent, maxResults=100, textFormat='plainText', **({'pageToken': token} if token else {}))
+            out += page.get('items', [])
+            token = page.get('nextPageToken', '')
+            if not token:
+                return out, True
+            time.sleep(pause)
+        return out, False
     try:
-        known = con.execute('select count(*) from comments where video_id=?', (vid,)).fetchone()[0]
+        before = con.execute('select last_fetched, partial from videos where video_id=?', (vid,)).fetchone()
+        whole = bool(before and before['last_fetched'] and not before['partial'])   # an earlier run got to the end
         with con:
             con.execute('insert or ignore into videos(video_id, first_fetched) values(?,?)', (vid, seen))
-            con.execute('update videos set row_id=?, title=?, channel=? where video_id=?',
+            con.execute('update videos set row_id=?, title=?, channel=?, partial=1 where video_id=?',
                         (row_id, row.get('title') or row.get('file', ''), media.get('channel', ''), vid))
-        token = ''
-        while not stop():
-            page = youtube_request(key, 'commentThreads', part='snippet,replies', videoId=vid, order='time',
-                                   maxResults=100, textFormat='plainText', **({'pageToken': token} if token else {}))
-            counts['calls'] += 1
-            changed = False
-            with con:
-                for t in page.get('items', []):
-                    top = dict(t['snippet']['topLevelComment'], _replies=t['snippet'].get('totalReplyCount', 0))
-                    was = con.execute('select replies from comments where id=?', (top['id'],)).fetchone()
-                    changed |= keep_comment(con, top, vid, None, seen, counts)
-                    counts['threads'] += 1
-                    inline = (t.get('replies') or {}).get('comments', [])
-                    for r in inline:
-                        changed |= keep_comment(con, r, vid, top['id'], seen, counts)
-                    total = top['_replies']
-                    if total > len(inline) and (full or was is None or was['replies'] != total):
-                        rtoken = ''
-                        while not stop():   # all replies of this thread
-                            rp = youtube_request(key, 'comments', part='snippet', parentId=top['id'], maxResults=100,
-                                                 textFormat='plainText', **({'pageToken': rtoken} if rtoken else {}))
-                            counts['calls'] += 1
-                            for r in rp.get('items', []):
-                                changed |= keep_comment(con, r, vid, top['id'], seen, counts)
-                            rtoken = rp.get('nextPageToken', '')
-                            if not rtoken:
-                                break
-                            time.sleep(pause)
-            progress(**counts)
-            token = page.get('nextPageToken', '')
-            if not token or (not full and known and not changed):
-                break
-            time.sleep(pause)   # gentle on YouTube and on your PC
-        finished = not stop()
+        if full or not whole:
+            try:
+                counts['total'] = int(youtube_request(key, 'videos', part='statistics', id=vid)['items'][0]['statistics'].get('commentCount', 0))
+            except (ValueError, KeyError, IndexError):
+                pass   # only for the progress bar
+        token, finished = '', False
+        with ThreadPoolExecutor(4) as pool:
+            while not stop():
+                page = ask('commentThreads', part='snippet,replies', videoId=vid, order='time', maxResults=100, textFormat='plainText', **({'pageToken': token} if token else {}))
+                changed, longer = False, []
+                with con:
+                    for t in page.get('items', []):
+                        total, inline = t['snippet'].get('totalReplyCount', 0), (t.get('replies') or {}).get('comments', [])
+                        top = dict(t['snippet']['topLevelComment'], _replies=total)
+                        was = con.execute('select replies from comments where id=?', (top['id'],)).fetchone()
+                        if total > len(inline) and (full or was is None or was['replies'] != total):
+                            longer.append((top['id'], total))
+                            top['_replies'] = len(inline)   # the real number goes in once all of them are here
+                        changed |= keep_comment(con, top, vid, None, seen, counts)
+                        counts['threads'] += 1
+                        for r in inline:
+                            changed |= keep_comment(con, r, vid, top['id'], seen, counts)
+                progress(**counts)
+                for (parent, total), (got, all_) in zip(longer, pool.map(lambda x: replies_of(x[0]), longer)):
+                    with con:
+                        for r in got:
+                            changed |= keep_comment(con, r, vid, parent, seen, counts)
+                        if all_:
+                            con.execute('update comments set replies=? where id=?', (total, parent))
+                    progress(**counts)
+                token = page.get('nextPageToken', '')
+                if stop():
+                    break
+                if not token or (not full and whole and not changed):
+                    finished = True
+                    break
+                time.sleep(pause)   # gentle on YouTube and on your PC
         with con:
-            con.execute('update videos set last_fetched=? where video_id=?', (seen, vid))
+            if finished:
+                con.execute('update videos set last_fetched=?, partial=0 where video_id=?', (seen, vid))
             if full and finished:   # anything not seen in a complete read is gone from YouTube; it stays here, marked
                 con.execute("update comments set gone_since=? where video_id=? and gone_since is null and id not like 'old:%' and id not in (select id from seen_now)", (seen, vid))
                 con.execute('update videos set last_full=? where video_id=?', (seen, vid))
@@ -2339,7 +2362,7 @@ class App:
         def go():
             try:
                 r = archive_comments(row_id, full, self.stop_comments.is_set, lambda **k: self.cjob.update(k))
-                self.cjob.update(r, running=False, message=('Stopped. ' if not r['finished'] else '') +
+                self.cjob.update(r, running=False, message=('Stopped; everything so far is kept. Get new comments goes on from here. ' if not r['finished'] else '') +
                                  f"{r['new']:,} new, {r['edited']:,} edited · {r['calls']:,} requests to YouTube")
             except Exception as e:
                 self.cjob.update(running=False, error=True, message=str(e))
@@ -2856,6 +2879,8 @@ class Handler(BaseHTTPRequestHandler):
             return app.run_comments(body['id'], bool(body.get('full')))
         if path == '/api/comments/stop':
             app.stop_comments.set()
+            if app.cjob.get('running'):
+                app.cjob['stopping'] = True
             return
         if path == '/api/keys':
             name = body['name']
