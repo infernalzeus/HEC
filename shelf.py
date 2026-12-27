@@ -26,7 +26,7 @@ ROOT = Path(sys._MEIPASS) if INSTALLED else Path(__file__).resolve().parent
 NAME = 'Home Entertainment Center'
 # An installed copy keeps your lists outside the program folder, so an update or a removal never touches them.
 OS = 'win' if os.name == 'nt' else 'mac' if sys.platform == 'darwin' else 'linux'
-APP_VERSION = '1.2.4'   # the version people see in Settings; a release tag must carry the same number
+APP_VERSION = '1.3.0'   # the version people see in Settings; a release tag must carry the same number
 
 
 def data_folder():

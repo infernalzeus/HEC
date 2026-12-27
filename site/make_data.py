@@ -69,6 +69,8 @@ out['ideas'] = dict(checked='2026-12-26T09:00:00', titles={
     'tv7': T('Salt Line', '2025-01-10', 8.0, [18], 'A coast guard crew keeps finding the same empty boat.', ['Station Zero'])},
     groups=[dict(key='you', name='For you', part='', items=['movie1', 'movie6', 'movie4', 'movie5', 'movie3', 'movie2']), dict(key='new', name='New releases', part='', items=['movie6', 'movie5', 'movie3', 'movie1']), dict(key='tv', name='TV shows', part='', items=['tv7']),
             dict(key='genre-16', name='Animated', part='Genres', items=['movie1', 'movie2']), dict(key='genre-878', name='Science Fiction', part='Genres', items=['movie5', 'movie3'])])
+for k, t in out['ideas']['titles'].items():
+    t['poster'] = f'art/i{k}.jpg'   # drawn once, kept in docs/demo/art
 for t, c in (('Neon Harbor', 'Neon Harbor Collection'), ('Seven Lanterns', 'The Lantern Stories Collection'), ('Kingdom of Kites', 'The Lantern Stories Collection'), ('Orbit Nine', 'Orbit Collection')):
     next(m for m in out['movies'] if m['title'] == t)['collection'] = c
 text = json.dumps(out, ensure_ascii=False)
