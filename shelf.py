@@ -551,6 +551,18 @@ def scan(src, live, seen=None, progress=lambda n: None, stop=lambda: False):
 QUIET = getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0)
 
 
+def inverted_pointer():
+    """Does Windows draw its pointer inverted? Only read, to give the page a plain one of its own."""
+    if OS != 'win':
+        return False
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Control Panel\Cursors') as k:
+            return 'inverted' in str(winreg.QueryValueEx(k, '')[0]).lower()
+    except OSError:
+        return False
+
+
 def open_path(path, show=False):
     """Open a file or folder with the system's own program, or show it in its folder."""
     if OS == 'win':
@@ -2339,7 +2351,7 @@ class App:
     def state(self):
         with LOCK:
             films, videos, groups = library()
-            return dict(server=True, api=9, os=OS, release=APP_VERSION, kept=self.kept, missing=missing_files(), generated=now(), version=self.version, movies=films, videos=videos, groups=groups,
+            return dict(server=True, api=9, os=OS, inverted=inverted_pointer(), release=APP_VERSION, kept=self.kept, missing=missing_files(), generated=now(), version=self.version, movies=films, videos=videos, groups=groups,
                         media=self.media, ffmpeg=have_ffmpeg(), unread=unread(), checked=self.checked.is_set(),
                         sources=self.sources(), lists=read('lists.json', {'films': {}, 'wishes': []}),
                         keys=key_status(),
