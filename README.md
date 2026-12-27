@@ -21,7 +21,7 @@ Lengths and thumbnails need [ffmpeg](https://ffmpeg.org/download.html) on your P
 - **Your marks:** rating out of 100, watched (per episode), repeat watch, notes, watch list. They follow a file that is renamed, moved or replaced.
 - **Looks:** record ring, record crate, glass bookcase, poster river or flat rows, in any colour.
 - **YouTube comments:** archived for videos you have saved, with search.
-- **Missing:** films you lack from series you have started, Marvel with suggested folder names, and new episodes. Shown without posters; HEC downloads nothing.
+- **Missing:** films you lack from series you have started, albums such as Marvel, DC and Star Wars with suggested folder names, and new episodes. Shown without posters; HEC downloads nothing.
 - **Film picker:** set time, score, genre and more, and be dealt up to five films. Library and Review each have their own.
 - **Excel:** a copy of the whole list.
 

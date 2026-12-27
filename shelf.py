@@ -1147,8 +1147,16 @@ def similar(a, b):
     return difflib.SequenceMatcher(None, norm(a), norm(b)).ratio()
 
 
+def in_series(row):
+    """The film's own name when its folder is named after the series: 'The Empire Strikes Back' for
+    'Star Wars Episode V - The Empire Strikes Back' in the folder 'Star Wars'. Empty when little is left ('Part 1')."""
+    alt = row.get('alt', '')
+    m = alt and re.match(re.escape(alt) + r'\W+(?:episode\s+\w+\W+|[ivx]+\s*-\W*)?(.+)', row['title'], re.I)
+    return m[1] if m and len(m[1].split()) > 2 else ''
+
+
 def queries(row):
-    out = [row['title'], row.get('alt', '')]
+    out = [row['title'], in_series(row), row.get('alt', '')]
     m = re.match(r'(.+?)\s*\((.+)\)\s*$', row['title'])
     if m:
         out += [m[1], m[2]]
@@ -1160,7 +1168,7 @@ def find_match(row):
     words = row['title'].split()
     shorter = [' '.join(words[:n]) for n in range(len(words) - 1, max(len(words) - 4, 1), -1)] if year else []
     for q, wanted in [(q, q) for q in queries(row)] + [(q, row['title']) for q in shorter]:
-        if q in shorter and (best or only):
+        if (q in shorter and (best or only)) or (best and q == row.get('alt') and in_series(row)):   # the folder's name would find the first film of the series
             break
         for params in ([dict(query=q, year=year)] if year else []) + ([dict(query=q)] if q not in shorter else []):
             results = tmdb_get('search/movie', **params).get('results', [])
@@ -1417,11 +1425,24 @@ def enrich(rows, mode='new', progress=lambda *a: None, shows=(), stop=lambda: Fa
 # compared with it each time, so a scan updates the page without asking TMDB again.
 
 GAPS = 'gaps.json'
-SAGAS = {'Marvel': dict(folder='marvel', keyword=180547, series={   # TMDB collection -> a folder name to suggest
+# Albums on the Missing page: worlds that reach over several series. One shows up once you have two of its films, or a folder with its name.
+SAGAS = {'Marvel': dict(folders=['marvel'], keyword=180547, series={   # TMDB collection -> a folder name to suggest
     131292: 'Iron Man', 131296: 'Thor', 131295: 'Captain America', 86311: 'Avengers', 284433: 'Guardians of the Galaxy', 422834: 'Ant-Man',
     618529: 'Doctor Strange', 529892: 'Black Panther', 623911: 'Captain Marvel',
     531241: 'Spider-Man (Tom Holland)', 556: 'Spider-Man (Tobey Maguire)', 125574: 'Spider-Man (Andrew Garfield)', 573436: 'Spider-Man (Spider-Verse)',
-    558216: 'Venom', 448150: 'Deadpool', 748: 'X-Men', 453993: 'Wolverine', 9744: 'Fantastic Four', 735: 'Blade', 90306: 'Ghost Rider'})}
+    558216: 'Venom', 448150: 'Deadpool', 748: 'X-Men', 453993: 'Wolverine', 9744: 'Fantastic Four', 735: 'Blade', 90306: 'Ghost Rider'}),
+    'DC': dict(folders=['dc', 'dc comics', 'dc universe', 'dceu'], keyword='229266|312528', series={
+        263: 'Batman (Christian Bale)', 948485: 'Batman (Robert Pattinson)', 120794: 'Batman (1989 to 1997)', 209131: 'Man of Steel', 1540907: 'Superman (David Corenswet)', 8537: 'Superman (Christopher Reeve)',
+        468552: 'Wonder Woman', 573693: 'Aquaman', 724848: 'Shazam', 531242: 'Suicide Squad', 987044: 'Joker'},
+        films=[[314, 'Catwoman', '2004-07-22'], [561, 'Constantine', '2005-02-08'], [13183, 'Watchmen', '2009-03-04'], [44912, 'Green Lantern', '2011-06-14']]),   # films TMDB does not tie to the world
+    'Star Wars': dict(folders=['star wars'], series={10: 'Star Wars'}, films=[[330459, 'Rogue One: A Star Wars Story', '2016-12-14'], [348350, 'Solo: A Star Wars Story', '2018-05-15']]),
+    'Middle-earth': dict(folders=['middle-earth', 'middle earth', 'tolkien'], series={119: 'The Lord of the Rings', 121938: 'The Hobbit'}),
+    'Wizarding World': dict(folders=['wizarding world'], series={1241: 'Harry Potter', 435259: 'Fantastic Beasts'}),
+    'The Conjuring': dict(folders=['the conjuring universe', 'conjuring universe'], series={313086: 'The Conjuring', 402074: 'Annabelle', 968052: 'The Nun'}),
+    'MonsterVerse': dict(folders=['monsterverse'], keyword=380322, series={1539140: 'Godzilla x Kong'}),
+    'Alien & Predator': dict(folders=['alien & predator', 'alien and predator'], series={8091: 'Alien', 135416: 'Alien prequels', 399: 'Predator', 115762: 'Alien vs. Predator'}),
+    'Star Trek': dict(folders=['star trek'], series={151: 'Star Trek (original crew)', 115570: 'Star Trek (The Next Generation)', 115575: 'Star Trek (2009 onwards)'}),
+    'Planet of the Apes': dict(folders=['planet of the apes'], series={1709: 'Planet of the Apes (1968 to 1973)', 173710: 'Planet of the Apes (2011 onwards)'})}
 
 
 def look_up_gaps(progress=lambda *a: None, stop=lambda: False):
@@ -1438,7 +1459,7 @@ def look_up_gaps(progress=lambda *a: None, stop=lambda: False):
             first.setdefault(m['collection'], str(m['tmdb_id']))
     jobs = [('film', name, mid) for name, mid in first.items()]
     jobs += [('series', name, cid) for saga in SAGAS.values() for cid, name in saga['series'].items()]
-    jobs += [('singles', name, saga['keyword']) for name, saga in SAGAS.items()]
+    jobs += [('singles', name, saga['keyword']) for name, saga in SAGAS.items() if saga.get('keyword')]
     jobs += [('show', g['name'], g['tmdb_id']) for g in groups if g['tv'] and g.get('tmdb_id') and not g['review'] and g['kind'] == 'show']
 
     def series(cid):
@@ -1519,7 +1540,7 @@ def gaps(films=None, videos=None, groups=None):
     for name, saga in SAGAS.items():
         for m in films:
             path = parents(m)
-            at = next((i for i, p in enumerate(path) if p.lower().strip() == saga['folder']), None)
+            at = next((i for i, p in enumerate(path) if p.lower().strip() in saga['folders']), None)
             if at is not None and not m['review']:
                 roots[name] = path[:at + 1]
                 break
@@ -1540,6 +1561,8 @@ def gaps(films=None, videos=None, groups=None):
             deep = len(roots[saga])
             inside = [home for m in kept if parents(m)[:deep] == roots[saga] for home in [series_home(parents(m), m)] if len(home) > deep]   # whatever you called it, and however deep it lies
             place, new = '/'.join(inside[0] if inside else roots[saga] + [suggest]), not inside
+        elif saga and not kept:   # no folder for this album yet, and nothing of the series in the Library: suggest both
+            place, new = f'{saga}/{suggest}' if suggest != saga else saga, True
         elif len(kept) > 1:
             up = {'/'.join(parents(m)[:-1]) for m in kept}
             here = up.pop() if len(up) == 1 else ''
@@ -1552,9 +1575,9 @@ def gaps(films=None, videos=None, groups=None):
 
     for name, saga in SAGAS.items():
         ids = {p[0] for c in saga['series'] for p in known['series'].get(str(c), {}).get('parts', [])}
-        singles = [p for p in known['singles'].get(name, []) if p[0] not in ids]
+        singles = [p for p in known['singles'].get(name, []) + saga.get('films', []) if p[0] not in ids]
         done |= {str(c) for c in saga['series']}
-        wanted = name in roots or sum(i in own for i in ids | {p[0] for p in singles}) > 2
+        wanted = name in roots or sum(i in own for i in ids | {p[0] for p in singles}) > 1
         for cid, suggest in saga['series'].items():
             c = known['series'].get(str(cid))
             if c:
@@ -1582,7 +1605,8 @@ def gaps(films=None, videos=None, groups=None):
         if lost or nxt:
             fresh = bool(k.get('last') and k['last'][2] >= (datetime.date.today() - datetime.timedelta(60)).isoformat() and any(n == k['last'][0] for n, *_ in lost))
             shows.append(dict(id=g['id'], missing=[dict(season=n, eps=e, count=c) for n, e, c in lost], next=nxt, fresh=fresh, last=k.get('last')))
-    out.sort(key=lambda s: (not s['saga'], -len(s['have']) if not s['saga'] else 0, not s['have'], s['name']))
+    order = list(SAGAS)
+    out.sort(key=lambda s: (order.index(s['saga']) if s['saga'] else len(order), -len(s['have']) if not s['saga'] else 0, not s['have'], s['name']))
     return dict(checked=known['checked'], series=out, shows=sorted(shows, key=lambda s: (not s['fresh'], not s['missing'])), odd=odd)
 
 
@@ -1875,7 +1899,7 @@ def export_excel(rows=None, videos=(), groups=()):
            for (a, b), n in sorted(tally.items())]
           + [['Total', '', len(everything), round(sum(r['GB'] for r in everything), 3)]])
     for r in everything:
-        r.update(state.get('films', {}).get(r['id'], {}))
+        r.update(state.get('films', {}).get(r['id'], {}), added=r['added'][:10])
     mine = lambda key: state.get('films', {}).get(key, {}).get('rating', '')   # noqa: E731
     for r in rows:
         r['series_rating'] = mine('series~' + r['collection']) if r.get('collection') else ''
@@ -1892,6 +1916,7 @@ def export_excel(rows=None, videos=(), groups=()):
         v['show_rating'], v['season_rating'] = mine(v['gid']), mine(f"{v['gid']}~s{v['season']}") if v['ep'] else ''
         v['season'] = v['season'] if v['ep'] else ''
         v['decision'] = said.get(state.get('films', {}).get(v['gid'], {}).get('decision'), '')
+        v['added'] = v['added'][:10]
     tv = 'show season episode title section genre extra status rating season_rating show_rating notes quality GB runs date added subs episode_imdb imdb about folder file'.split()
     sheet('TV Shows', tv, [[v.get(c, '') for c in tv] for v in videos if v['kind'] == 'show' and not v['review']])
     cols = ['decision'] + tv
@@ -1952,6 +1977,12 @@ def record_scan(inv, src, rows, seen):
     old = inv.get(key, {})
     missing = {r['id']: r for r in old.get('missing', [])}
     current = {r['id'] for r in rows}
+    if old:   # a copied file keeps the date it was made, so what counts as added is the scan that first saw it
+        known = missing | {r['id']: r for r in old['rows']}
+        for r in rows:
+            seen_at = known[r['id']].get('seen_at') if r['id'] in known else stamp
+            if seen_at:
+                r['seen_at'] = r['added'] = seen_at
     if old and old['rows'] != rows:
         archive('source.json', dict(source=src, snapshot=old))
     for row in old.get('rows', []):
@@ -2414,8 +2445,14 @@ def carry_over(before):
             for key in [k for k in mine if k.startswith(a + '~s')]:
                 carry(key, b + key[len(a):])
     with LOCK:
+        came_from = {new: gone[old] for old, new in pairs.items()}
         for snap in inv.values():
             snap['missing'] = [r for r in snap.get('missing', []) if r['id'] not in pairs]
+            for r in snap['rows']:   # a new name or a better version is not a new title; coming over from Review is
+                was = came_from.get(r['id'])
+                if was and r.get('seen_at') and (current[r['id']]['review'] or not was.get('review')):
+                    r['added'] = was.get('added') or r['added']
+                    r['seen_at'] = was.get('seen_at') or r['added']
         save('lists.json', lists)   # the previous lists go to archive/ first
         save('metadata.json', meta)
         save('media.json', media)

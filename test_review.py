@@ -283,6 +283,42 @@ class CarryTests(unittest.TestCase):
                 app.scan(shelf.load_sources()); self.assertEqual(shelf.read('lists.json', {})['films'], films)    # a second scan changes nothing
 
 
+class AddedTests(unittest.TestCase):
+    def test_a_file_with_an_old_date_is_new_when_first_seen(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp); disk, private = tmp / 'disk', tmp / 'private'
+            live = {'L1': dict(serial='L1', root=str(disk), label='Films', letter='L:')}
+            (disk / 'Movies').mkdir(parents=True)
+            put = lambda name, data: (disk / 'Movies' / name).write_bytes(data)
+            put('First (2001).mkv', b'a' * 10); put('Second (2002).mkv', b'b' * 11)
+            with patch.object(shelf, 'P', private), patch.object(shelf, 'ART', private / 'art'), patch.object(shelf, 'drives', return_value=live), \
+                    patch.object(shelf, 'have_ffmpeg', return_value=False), patch.object(shelf, 'volume', return_value=('L1', 'Films')):
+                shelf.save_sources([dict(id='L1:Movies', serial='L1', path='Movies', label='Movies', kind='film', sections=False)])
+                app = shelf.App(); app.check()
+                look = lambda: (app.scan(shelf.load_sources()), {r['title']: r['added'] for r in app.state()['movies']})[1]
+                with patch.object(shelf, 'now', return_value='2030-01-01T10:00:00'):
+                    one = look(); self.assertEqual(len(one['First']), 10)      # a first scan can only go by the files' own dates
+                put('Copied (1999).mkv', b'c' * 12)
+                with patch.object(shelf, 'now', return_value='2030-02-01T10:00:00'):
+                    self.assertEqual(look(), one | {'Copied': '2030-02-01T10:00:00'})
+                (disk / 'Movies/Copied (1999).mkv').rename(disk / 'Movies/Better name (1999).mkv')
+                (disk / 'Movies/First (2001).mkv').unlink(); put('First (2001) 2160p.mkv', b'd' * 40)
+                with patch.object(shelf, 'now', return_value='2030-03-01T10:00:00'):
+                    want = {'First': one['First'], 'Second': one['Second'], 'Better name': '2030-02-01T10:00:00'}
+                    self.assertEqual(look(), want); self.assertEqual(look(), want)      # neither a new name nor a better version is a new film
+
+
+class SeriesFolderTests(unittest.TestCase):
+    def test_a_folder_named_after_the_series_does_not_make_every_film_the_first_one(self):
+        world = [dict(id=11, title='Star Wars', release_date='1977-05-25', popularity=90), dict(id=1891, title='The Empire Strikes Back', release_date='1980-05-20', popularity=10),
+                 dict(id=140607, title='Star Wars: The Force Awakens', release_date='2015-12-15', popularity=10), dict(id=5, title='Kingdom of Heaven', release_date='2005-05-03')]
+        find = lambda title, alt: shelf.find_match(dict(title=title, alt=alt, year=''))
+        with patch.object(shelf, 'tmdb_get', side_effect=lambda path, **k: {'results': [m for m in world if shelf.norm(k['query']) in shelf.norm(m['title'])]}):
+            self.assertEqual(find('Star Wars EPISODE V -THE EMPIRE STRIKES BACK', 'Star Wars'), 1891)
+            self.assertEqual(find('Star Wars The Force Awakens', 'Star Wars'), 140607)
+            self.assertEqual(find('Kingdom Of Heaven Part1', 'Kingdom Of Heaven'), 5)      # here the folder does name the film
+
+
 class ChannelTests(unittest.TestCase):
     def test_channel_picture_comes_from_the_channel_the_folder_is_named_after(self):
         v = lambda gid, group, by, vid: dict(kind='content', gid=gid, group=group, by=by, url='https://youtu.be/' + vid if vid else '')

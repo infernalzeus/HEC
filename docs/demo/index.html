@@ -285,7 +285,7 @@ textarea.input{height:auto;padding:10px 12px;resize:vertical;min-height:70px;wid
 @keyframes grow{from{transform:scaleX(0)}}
 .dbody{flex:1;overflow-y:auto;padding:20px 22px 40px}
 .dfoot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;min-height:52px;padding:8px 22px;border-top:1px solid #ffffff1f;font-size:13px;color:var(--muted)}.dfoot .ok{color:#6fdc8c}.dfoot .btn.sm{height:30px;font-size:13px}
-.dfoot .maker{margin-left:auto;display:inline-flex;align-items:center;gap:8px;color:var(--muted);text-decoration:none;transition:color .2s}.dfoot .maker:hover{color:#fff}.dfoot .maker svg{width:24px;height:24px}
+.dfoot .maker{margin-left:auto;display:inline-flex;align-items:center;gap:8px;color:var(--muted);text-decoration:none;transition:color .2s}.dfoot .maker:hover{color:#fff}.dfoot .maker img{width:34px;height:34px;border-radius:9px;box-shadow:0 0 0 1.5px #a56bff88,0 0 12px #8b4dff66}
 .note{color:var(--muted);font-size:13px;margin:0 0 14px}
 .box .note,.plate .note,.library-head .note{margin:0}
 details>summary{cursor:pointer;width:fit-content;color:var(--muted);font-size:13px;font-weight:600}details>summary:hover{color:var(--text)}
@@ -715,6 +715,7 @@ footer{padding:30px var(--pad) 50px;color:var(--dim);font-size:12px;border-top:1
 .sleeve{width:var(--card,130px);aspect-ratio:2/3;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;padding:12px;border-radius:8px;border:1.5px dashed #ffffff4a;background:linear-gradient(160deg,#ffffff0d,#ffffff03);text-align:left}
 .sleeve b{font:700 14.5px/1.25 var(--display);color:var(--text);overflow-wrap:anywhere}.sleeve span{color:var(--muted);font-size:12.5px}.sleeve em{font:700 11px var(--display);letter-spacing:.07em;font-style:normal;color:#ffb36b;margin-bottom:auto}.sleeve.soon em{color:var(--acc2)}
 .sleeve button{align-self:flex-start;margin-top:4px;padding:4px 9px;border-radius:999px;box-shadow:inset 0 0 0 1px #ffffff30;color:var(--text);font-size:12px}.sleeve button:hover{background:#ffffff1c}.more .track>.sleeve{--card:clamp(110px,12vw,150px);flex:none}
+.gaptabs{display:flex;align-items:center;gap:10px;flex-basis:100%}.gaptabs>b{color:var(--muted);font-weight:600}
 .gapsets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,600px),1fr));gap:26px 40px;align-items:start}.gapsets .gapset{margin:0;min-width:0}
 @media(min-width:1800px){.flow-body:has(.d-ring){height:450px}.flow-body .d-ring{--w:166px;--h:249px;height:450px}}
 @media(min-width:2300px){.flow-body:has(.d-ring){height:540px}.flow-body .d-ring{--w:208px;--h:312px;height:540px}}
@@ -1165,7 +1166,7 @@ function go(v, opts = {}) {
 const head = (title, sub, extra = '', side = rv() ? 'Review' : 'Library') => `<div class="page-head"><div><span class="side">${side}</span><h2>${esc(title)}</h2></div><p>${sub}</p>${extra}</div>`
 function render() {
   clearInterval(heroTimer)
-  const now = bucket + view + '|' + query; kept = now === drawnFor ? parts.map(p => p.n) : []; parts = []; const fresh = now !== drawnFor; drawnFor = now
+  const now = bucket + view + '|' + query; if (view === 'home' && now !== drawnFor) homeVisit++; kept = now === drawnFor ? parts.map(p => p.n) : []; parts = []; const fresh = now !== drawnFor; drawnFor = now
   nav()
   const v = $('#view'), w = $('.tablewrap'), keep = w && w.scrollLeft
   lock()
@@ -1255,6 +1256,21 @@ const byAdded = (a, b) => (b.added || '').localeCompare(a.added || '')
 const topFilms = () => [...movies].sort((a, b) => byMine(a, b) || rating(b) - rating(a))
 /** Shuffle: a random order for the list you have open ('*' = every list of that section, for the Flat layout), until you press the list's own button again. */
 let flowMix = {}
+/** Where a list opens on Home. A title that came in during the last week leads once; after that every visit opens on another title. While you stay on Home, a redraw keeps the one you were on. */
+let homeVisit = 0; const ledBy = new Set(), openedOn = {}
+const turned = (l, i, n = l.length) => [...l.slice(i, n), ...l.slice(0, i), ...l.slice(n)]
+function openOn(F) {
+  const l = F.list, n = Math.min(l.length, flowStyle === 'ring' ? 24 : flowStyle === 'river' ? 60 : l.length), was = openedOn[F.x.key] || {}
+  let i = 0
+  if (leads(l[0], F.name)) return l
+  if (was.visit === homeVisit && was.name === F.name) i = l.findIndex(m => m.id === was.id)
+  else if (n > 2) do i = Math.random() * Math.min(n, 24) | 0; while (l[i].id === was.id)
+  return i > 0 && i < n ? turned(l, i, n) : l
+}
+function leads(m, name) {
+  if (!m || name !== 'Recently added' || Date.now() - new Date(m.added) > 7 * 864e5 || ledBy.has(m.id)) return false
+  ledBy.add(m.id); return true
+}
 const mixed = (l, seed) => { const at = new Map(l.map(m => { let h = seed; for (const c of m.id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return [m, (h ^ h >>> 15) >>> 0] })); return [...l].sort((a, b) => at.get(a) - at.get(b)) }
 const shuffleBtn = key => `<button class="mix ${flowMix[key] ? 'on' : ''}" data-shuffle="${key}" aria-pressed="${!!flowMix[key]}" title="Shuffle: a new random order each press">${ic('shuffle')} Shuffle</button>`
 function flowSets() {
@@ -1304,7 +1320,8 @@ function wireFlows() {
       F.far = false; kickRings()
     })
     pv.onkeydown = e => { if (e.target === pv && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openModal(F.cur.id) } }
-    build(F)
+    F.list = openOn(F); build(F)
+    openedOn[x.key] = {visit: homeVisit, name: F.name, get id() { return F.cur?.id }}
     return F
   })
   const io = new IntersectionObserver(es => es.forEach(e => { const F = flows.find(f => f.el === e.target); if (F) { F.live = e.isIntersecting; F.deck.classList.toggle('live', F.live) } }), {threshold: .2})
@@ -1373,9 +1390,10 @@ function build(F) {
     const pool = L.slice(0, 60), half = Math.ceil(pool.length / 2), fill = l => { const o = [...l]; while (o.length < 12) o.push(...l); return o }   // a lane is never shorter than the screen
     const lane = (list, back) => `<div class="lane ${back ? 'back' : ''}"><div style="--dur:${Math.round(list.length * (F.x.kind === 'clip' ? 232 : 124) / RIVER_SPEED)}s">${[...list, ...list].map(m => `<button class="rv" data-id="${esc(m.id)}" aria-label="${esc(nameOf(m))}">${sleeveHTML(m)}</button>`).join('')}</div></div>`
     F.items = pool; F.river = true; F.lane = 1
+    const mid = l => { const w = F.x.kind === 'clip' ? 232 : 124, k = Math.max(0, Math.floor((d.clientWidth / 2 + RIVER_SPEED * CYCLE / 2000) / w)) % l.length; return k ? turned(l, l.length - k) : l }   // the first title starts in the middle
     const few = pool.length * (F.x.kind === 'clip' ? 232 : 116) < d.clientWidth - 40; d.classList.toggle('few', few)   // everything fits: one row, no copies, no drifting
-    d.innerHTML = (few ? `<div class="lane"><div>${pool.map(m => `<button class="rv" data-id="${esc(m.id)}" aria-label="${esc(nameOf(m))}">${sleeveHTML(m)}</button>`).join('')}</div></div>` : lane(fill(pool.slice(0, half))) + lane(fill(pool.slice(half)), true)) + '<small class="count"></small>'
-    F.lanes = $$('.lane', d).map(l => $$('.rv', l)); F.next = performance.now() + CYCLE; riverNext(F, true); pickFirst(F)
+    d.innerHTML = (few ? `<div class="lane"><div>${pool.map(m => `<button class="rv" data-id="${esc(m.id)}" aria-label="${esc(nameOf(m))}">${sleeveHTML(m)}</button>`).join('')}</div></div>` : lane(mid(fill(pool.slice(0, half)))) + lane(fill(pool.slice(half)), true)) + '<small class="count"></small>'
+    F.lanes = $$('.lane', d).map(l => $$('.rv', l)); F.next = performance.now() + CYCLE; few ? riverNext(F, true) : riverLight(F, F.lanes[0].find(c => c.dataset.id === pool[0].id), true); pickFirst(F)
     d.onkeydown = e => { if (e.key === 'Enter' && F.cur) { e.preventDefault(); openModal(F.cur.id) } }
   }
 }
@@ -1664,8 +1682,18 @@ function flatSets() {
 }
 function featured() {
   const pick = [], seen = new Set(), f = flatSets()[0]
-  if (f) for (let i = 0; pick.length < 8 && i < 24; i++) for (const m of [f[1]?.[1][i], f[2]?.[1][i]]) if (m && !seen.has(m.id) && (m.backdrop || m.backdrop_file || m.poster || m.poster_file)) { seen.add(m.id); pick.push(m) }
+  if (f) for (let i = 0; pick.length < 24 && i < 24; i++) for (const m of [f[1]?.[1][i], f[2]?.[1][i]]) if (m && !seen.has(m.id) && (m.backdrop || m.backdrop_file || m.poster || m.poster_file)) { seen.add(m.id); pick.push(m) }
   return pick.length ? pick : movies.slice(0, 7)
+}
+/** The big pictures: eight of the newest and the best, other ones on every visit. */
+let heroVisit = -1, heroSeed = 0, heroLead = null
+function heroes() {
+  const pool = featured(), fresh = heroVisit !== homeVisit
+  if (fresh) { heroVisit = homeVisit; heroSeed = Math.random() * 2 ** 31 | 0; heroLead = null; heroIndex = 0 }
+  const top = flatSets()[0]?.[1]?.[1][0]; if (top && pool.includes(top) && leads(top, 'Recently added')) { heroLead = top.id; heroIndex = 0 }
+  const l = mixed(pool, heroSeed), lead = l.find(m => m.id === heroLead)
+  if (!lead && fresh && l.length > 1 && l[0].id === heroes.last) l.push(l.shift())
+  const out = (lead ? [lead, ...l.filter(m => m !== lead)] : l).slice(0, 8); heroes.last = out[0]?.id; return out
 }
 function heroCopy(m) {
   const meta = [yr(m), m.certification && `<span class="tag">${esc(m.certification)}</span>`, m.minutes && `${Math.floor(m.minutes / 60)}h ${m.minutes % 60}m`, m.quality && `<span class="tag">${qLabel(m.quality)}</span>`, rating(m) && `<span><span class="star">★</span> ${rating(m).toFixed(1)}</span>`]
@@ -1677,7 +1705,7 @@ function heroCopy(m) {
 }
 const heroBg = (m, i) => `<div class="${i === heroIndex ? 'on' : ''}">${gen(m)}${img(m, 'backdrop', i ? 'loading="lazy"' : 'fetchpriority="high"') || img(m, 'poster')}</div>`
 function flatHTML() {
-  heroList = featured(); heroIndex = Math.min(heroIndex, heroList.length - 1)
+  heroList = heroes(); heroIndex = Math.min(heroIndex, heroList.length - 1)
   const h = heroList[heroIndex]
   return `${h ? `<section class="hero"><div class="bg">${heroList.map(heroBg).join('')}</div><div class="copy">${heroCopy(h)}</div>
     <div class="dots">${heroList.map((m, i) => `<button data-hero="${i}" class="${i === heroIndex ? 'on' : ''}" aria-label="Show ${esc(nameOf(m))}"></button>`).join('')}</div></section>` : ''}
@@ -1766,7 +1794,7 @@ function cell(m, k) {
   return {title: m.title, group: g ? (g.tv ? showName(g) : g.name) : '', code: code(m), watched: f.status === 'Watched' ? 1 : 0, year: (isFilm(m) ? yr(m) : (m.date || '').slice(0, 4)) || '', runs: m.runs || Number(m.minutes) || 0,
     drive: srcOf(m)?.label || m.source, path: pathOf(m), section: m.section || '', genre: genresOf(m.genres ? m : g?.genres ? g : m).join(', '), quality: m.quality || '', GB: Number(m.GB) || 0,
     tmdb: rating(m) || rating(g || {}), imdb: parseFloat(m.imdb || g?.imdb) || 0, rt: parseFloat(m.rt) || 0, metascore: Number(m.metascore) || 0, mine: Number(f.rating) || 0,
-    director: m.director || '', date: m.date || '', subs: m.subs ? 1 : 0, url: m.url || '', details: DETAILS[m.match] || '', added: m.added || '', decision: {keep: 'To Library', skip: 'Skip'}[decisionOf(m)] || '', top: m.top === '.' ? 'Loose files' : m.top || ''}[k]
+    director: m.director || '', date: m.date || '', subs: m.subs ? 1 : 0, url: m.url || '', details: DETAILS[m.match] || '', added: (m.added || '').slice(0, 10), decision: {keep: 'To Library', skip: 'Skip'}[decisionOf(m)] || '', top: m.top === '.' ? 'Loose files' : m.top || ''}[k]
 }
 function tableRows() {
   const q = query.toLowerCase()
@@ -1958,7 +1986,7 @@ function gapShow(x) {
   return `<section class="gapset"><header><h3>${esc(showName(g))}</h3>${x.fresh ? '<small>New in the last two months</small>' : ''}</header><div class="gaprow">${showCard(g)}<div>${what.map(t => `<p>${t}</p>`).join('')}${x.next ? `<p class="note">Next: season ${x.next[0]}, episode ${x.next[1]}${x.next[2] ? ' on ' + day(x.next[2]) : ''}</p>` : ''}</div></div></section>`
 }
 function missingPage() {
-  const inLib = s => filmsOf(s).some(m => !isReview(m)), gone = lacking.series.filter(s => s.missing.length || waiting(s).length)
+  const albums = new Set(lacking.series.map(s => s.saga).filter(Boolean)), inLib = s => filmsOf(s).some(m => !isReview(m)), gone = lacking.series.filter(s => s.missing.length || waiting(s).length)
   const sets = {started: ['Series you started', gone.filter(s => inLib(s))], ...Object.fromEntries([...new Set(lacking.series.map(s => s.saga).filter(Boolean))].map(n => [n, [n, gone.filter(s => s.saga === n)]])),
     waiting: ['Waiting in Review', lacking.series.filter(s => waiting(s).length)], shows: ['TV shows', lacking.shows], soon: ['Not out yet', lacking.series.filter(s => s.soon.length && s.have.length)], review: ['Only in Review', gone.filter(s => s.have.length && !inLib(s) && !s.saga)]}
   if (!sets[gapTab]) gapTab = 'started'
@@ -1966,7 +1994,7 @@ function missingPage() {
   const check = SERVER ? keys.tmdb.set ? `<button class="btn ${lacking.checked ? '' : 'acc'}" data-gaps ${job.running ? 'disabled' : ''}>${ic('refresh')} ${lacking.checked ? 'Check again' : 'Check now'}</button>` : `<button class="btn acc" data-action="keys">${ic('key')} Add a TMDB key</button>` : ''
   return `<div class="page">${head('Missing', lacking.checked ? `What you do not have yet. Checked ${ago(lacking.checked)}.` : 'Films missing from series you have started, and new episodes of your shows.', `<div class="push">${check}</div>`, 'Yours')}
     ${busy ? `<section class="plate ask live"><div><strong>Asking TMDB</strong><p class="note">${job.total ? `${job.done} of ${job.total} · ${esc(job.current)}` : 'Starting…'}</p><div class="bar"><i style="width:${job.total ? job.done / job.total * 100 : 0}%"></i></div></div><button class="btn sm ghost" data-stop="details">Stop</button></section>` : ''}
-    ${lacking.checked ? `<div class="filters"><div class="seg" role="group" aria-label="Show">${Object.entries(sets).map(([k, [t, x]]) => `<button data-gaptab="${esc(k)}" class="${k === gapTab ? 'on' : ''}" aria-pressed="${k === gapTab}">${esc(t)}<small>${x.length}</small></button>`).join('')}</div></div>
+    ${lacking.checked ? `<div class="filters">${[['', k => !albums.has(k)], ['Albums', k => albums.has(k)]].map(([t, f]) => [t, Object.entries(sets).filter(([k]) => f(k))]).filter(([, l]) => l.length).map(([name, l]) => `<div class="gaptabs">${name ? `<b>${name}</b>` : ''}<div class="seg" role="group" aria-label="${name || 'Show'}">${l.map(([k, [t, x]]) => `<button data-gaptab="${esc(k)}" class="${k === gapTab ? 'on' : ''}" aria-pressed="${k === gapTab}">${esc(t)}<small>${x.length}</small></button>`).join('')}</div></div>`).join('')}</div>
       <div class="gapsets">${l.map(gapTab === 'shows' ? gapShow : gapSet).join('') || '<p class="note">Nothing missing here.</p>'}</div>
       ${gapTab === 'shows' && lacking.odd ? `<p class="note">${plural(lacking.odd, 'show')} left out: the files are numbered differently from TMDB, so a comparison would be wrong.</p>` : ''}` : busy ? '' : '<p class="note">HEC asks TMDB about the names of your series and shows. It takes about ten seconds, needs no drive, and downloads nothing.</p>'}</div>`
 }
@@ -2339,7 +2367,7 @@ function renderModal() {
       <div class="notes"><label for="notes">Your notes</label><textarea class="input" id="notes" placeholder="What did you think?">${esc(f.notes || '')}</textarea></div>
       ${SERVER && clip && m.youtube ? commentsBox(m) : ''}
 </div>
-      <div class="facts">${[[show ? 'Created by' : 'Director', m.director], ['Show', m.ep && groupOf(m) ? showName(groupOf(m)) + ' ' + code(m) : ''], ['Cast', m.cast], ['Genres', m.genres || m.genre], ['Collection', m.collection], ['Folder', [m.source, m.section, clip && m.group, clip && m.part].filter(Boolean).join(' / ')], ['Added', m.added]].filter(x => x[1]).map(([k, v]) => `<div><b>${k}</b><br>${esc(v)}</div>`).join('')}
+      <div class="facts">${[[show ? 'Created by' : 'Director', m.director], ['Show', m.ep && groupOf(m) ? showName(groupOf(m)) + ' ' + code(m) : ''], ['Cast', m.cast], ['Genres', m.genres || m.genre], ['Collection', m.collection], ['Folder', [m.source, m.section, clip && m.group, clip && m.part].filter(Boolean).join(' / ')], ['Added', (m.added || '').slice(0, 10)]].filter(x => x[1]).map(([k, v]) => `<div><b>${k}</b><br>${esc(v)}</div>`).join('')}
         <div><b>Where it is</b><br>${esc(driveName(srcOf(m)))}${SERVER ? (online(m) ? ' · connected' : ' · not connected') : ''}</div>${show ? '' : `<div class="file">${esc(pathOf(m))}<br>${esc(m.file)}</div>`}
         ${SERVER && !clip ? `<details${m.tmdb_id ? '' : ' open'}><summary class="note" style="cursor:pointer;margin:0">${m.tmdb_id ? `Wrong ${show ? 'show' : 'film'}?` : m.match === 'new' ? 'Set the match yourself' : 'No match found. Set it yourself'}</summary>
           <form class="fix" data-fix="${esc(m.id)}" style="margin-top:8px"><input class="input" name="t" placeholder="TMDB link or ID" value="${m.tmdb_id || ''}"><button class="btn sm acc">Save</button></form>
@@ -2419,7 +2447,7 @@ const SITE = 'https://infernalzeus.github.io/Home-Entertainment-Center/', newer 
 /** The foot of Settings: which version this is, and who made it. GitHub is asked only when the button is pressed. */
 const dfoot = () => `<div class="dfoot"><span class="ver">Version ${esc(release)}</span>${!onGitHub ? '<button class="btn ghost sm" data-action="newest">Check for updates</button>'
   : newer(onGitHub, release) ? `<a class="btn sm acc" href="${SITE}" target="_blank" rel="noreferrer">Get version ${esc(onGitHub)}</a>` : '<span class="ok">Up to date</span>'}
-  <a class="maker" href="https://infernalzeus.github.io/" target="_blank" rel="noreferrer"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 30 9.5v13L16 30 2 22.5v-13z" fill="#080c28" stroke="#00e676" stroke-width="1.4"/><text x="16" y="20" font-size="10.5" font-weight="700" text-anchor="middle" fill="#00e676" font-family="sans-serif">IZ</text></svg>Created by InfernalZeus</a></div>`
+  <a class="maker" href="https://infernalzeus.github.io/" target="_blank" rel="noreferrer"><img src="data:image/webp;base64,UklGRoQFAABXRUJQVlA4IHgFAADQHACdASpoAGgAPj0cjEQiIaETmjTwIAPEs4Q4AMRIjhikJZh6Z+F+b4m9q+Cy8iD+5ejfof+qPRuJernVjYOG1fxTCemnZGWtMcjNUBM1FxCRloVcK/AdpG8SoTq1nXLGAFhvZc5gk/p/3g3hTIgdkD3bo3nR5tzNZVl6M2nxuGhyigQM03j9NQcUfhMhWFsM4CzPufwdUcitMxVahMXzOH/sWu0iHIhLMrtPARwBfI20lt9VpX56ea46qA4ghcmolt3Pjiejap/LrfDQy1As+CLpW7fiXbLnoaHzToaWQ0y/nFdt+h6wmiCWqTXuAAD+xRMinLCp3U7+tdNJ8GfyOhC7DhSab2+G+5ahqiZBdE8VOOoQgPO/KK2Ju0c/dW1nCC4BOL2H+gHT85oLlwdnm7mWZ1pW9i99bTOz3/Un/Uf6nnHucDy+RewLcUxN89Jv234a4v+b34jjKWVhHuoCI9aBcWtLPHKoAPRLyrdPWO+O5GXwt8NgzXJPx7eRRlpZAb/Lyw+F6hmEFdSKlQLMiqnzmsQAzZ+IBubFryU+3Mt0mSPHXBkPnCjq9h+bpMlmxZM7986aq6M2iCOXL/wH28b3RmmxDfl0LA7Mc+auioTz0Lz+xBZVHVP/nbG3VNm8upL5R9mr1nStOhovhpRmlKC2J7c4GUT1o6HjjQsi9j8JnSmsV8WPfPaOHL0J3qrA9xOXTeIUFvlNfpda84+uquavuKRl1oGC5QSDMS994kC5WykxQS6fDko7Oepcq/raJ99g6+o4YDLxQgQprrCSEjAWIdLMEfC2LfQ4VTeDaSCbMVcX0X61LGqv7ai5pRvNY/FEt/exL0e/jd2+Li5DcIejmusVGD6RCKvpuOAu0dGDRe0DiFVD7hOW8TA8nzi5C8DMX+nt83B5nzg11/s8ZudwvicYbCh3/VHoceGP97LrKH9+XMdWI2CXVitrRAkIIGK8A09cUb1HM7EQbqs4ZD90nU5umi1x96IEtmbpectYpRMI0qgy86gsO+wZTUk1joJbEIFN97Pzp+o9Ol9YYqcV63NbpAP4onYJ6FhkeVVf2qLvnQ68LcFYL7zWRFuRB62pbMynC3ssDnfp9BIbd8/4PLSo07KNZG6Py+KOI/onB+hf4qgM4zlOJfQyzYQSueQpKjGQi8bZbA7VoguuOrMGSEaxj0IdfT8k2MPLZ3GpZr1qfmbO/TgWOWyu6tHoiu9sRYlTPMSvrWnO5EkXqRSd3GJOzKtN7Hzz9EjtMIUJ2MxbQLhav6Mt/R+u4yYp3HG9HyaTStZGr2SfTBhRDN3jo8xyfXSrdR6ftahYk1XwYlSeoB4qy+Qi0IjbX/Y+5l7ncLBMc5+iKlAa7JzGu4+BvQUufS/wj4+yvs+20lixjD+1fLdvSU+AX9rjqdD8fBuDYdp/h6D3IliUWJS7vA0kx4qGY3HGFEBeQozE9MCIg6j2sH/PyGmp5rFVIDqb1lHhf+NAOyK5Qf8kBeiJ9WwKNGgueoPU1dEhlRiDab2preOAuvr39BaqszTOb+EywPfiEGbM2B6aC3uaDt2WYeCXs7sdbFSk97/mRFIKAaazk7t/LddF8eUPOapawBACuDH5XwD6bMVPxVA0LkAPG1olH6rghcsioYt/QhDgBRrPr+CcGvD3EtLTk/bb+XLDRTBV7XFThFy9SJouM6I+95i7/t9+46n/n3eK9CWv2bulnZTKoNHSHo3r70SVwkyCDY5an/ExvMukFv4NlFzcoh39xg1IPrYW0sgkX/X1h/lcXzaS0uLP4O1aHRjHIc0oy8XwZqX4NmzgTo8HvCEY+jpVj6hd0JoqfxecqDU8X+wf3ve2adNJ3wACRMIeaArYOlPD5TEgAA==" alt="" width="34" height="34">Created by InfernalZeus</a></div>`
 async function askNewest(b) {
   b.disabled = true; b.textContent = 'Checking…'
   try { const r = await fetch('https://api.github.com/repos/infernalzeus/Home-Entertainment-Center/releases/latest'); if (!r.ok) throw 0; const v = (await r.json()).tag_name.replace(/^v/, ''); if (!/^[\d.]+$/.test(v)) throw 0; onGitHub = v } catch { toast('Could not reach GitHub. Try again later.', true) }
