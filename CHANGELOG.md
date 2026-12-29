@@ -2,6 +2,13 @@
 
 Every version that people could download, newest first. The web page and the release notes are made from this file.
 
+## 1.4.0 (29 December 2026)
+
+The app now updates itself.
+
+- **Update and restart:** a green arrow appears when there is a new version. One click downloads it, checks it, and opens the app again where you were.
+- **Settings** show your version, what is new, and a switch for the daily check.
+
 ## 1.3.0 (27 December 2026)
 
 Suggestions, a clearer menu and a much quicker Home page.

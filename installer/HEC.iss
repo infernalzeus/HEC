@@ -37,3 +37,10 @@ Name: "{autoprograms}\Home Entertainment Center"; Filename: "{app}\HEC.exe"
 Name: "{autodesktop}\Home Entertainment Center"; Filename: "{app}\HEC.exe"; Tasks: desktop
 [Run]
 Filename: "{app}\HEC.exe"; Description: "Open Home Entertainment Center now"; Flags: nowait postinstall skipifsilent
+; an update started inside the app: open the new version again; the page that is still open finds it
+Filename: "{app}\HEC.exe"; Parameters: "--no-browser"; Flags: nowait; Check: Reopen
+[Code]
+function Reopen: Boolean;
+begin
+  Result := Pos('/REOPEN', Uppercase(GetCmdTail)) > 0;
+end;

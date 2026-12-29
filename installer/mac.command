@@ -17,6 +17,7 @@ python installer/smoke.py dist/HEC.app/Contents/MacOS/HEC
 file=Home-Entertainment-Center-Mac-Intel.dmg; [ "$(uname -m)" = arm64 ] && file=Home-Entertainment-Center-Mac-Apple-chip.dmg
 rm -rf out image; mkdir -p out image; cp -R dist/HEC.app "image/Home Entertainment Center.app"; ln -s /Applications image/Applications
 hdiutil create -volname "Home Entertainment Center" -srcfolder image -ov -format UDZO "out/$file"
+python installer/update_smoke.py "out/$file"
 tag=v$(python -c 'import shelf; print(shelf.APP_VERSION)')
 echo; echo "Made out/$file for $tag."
 if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then

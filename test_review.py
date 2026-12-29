@@ -368,6 +368,29 @@ class IdeaTests(unittest.TestCase):
             shelf.look_up_ideas(); self.assertEqual(asked.call_count - n, 4)      # films already asked about this month are not asked again
 
 
+class UpdateTests(unittest.TestCase):
+    def test_only_a_newer_file_for_this_system_that_matches_its_fingerprint(self):
+        import hashlib, http.server, functools, threading
+        with tempfile.TemporaryDirectory() as tmp:
+            web = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory=tmp))
+            threading.Thread(target=web.serve_forever, daemon=True).start(); site = f'http://127.0.0.1:{web.server_port}/'
+            name, data = shelf.release_file(), b'program' * 999; (Path(tmp) / name).write_bytes(data)
+            asset = dict(name=name, size=len(data), browser_download_url=site + name, digest='sha256:' + hashlib.sha256(data).hexdigest())
+            rel = lambda tag, assets=(asset,), **k: dict(tag_name=tag, draft=False, prerelease=False, body='', assets=list(assets)) | k
+            with patch.object(shelf, 'FILES_AT', site), patch.object(http.server.SimpleHTTPRequestHandler, 'log_message', lambda *a: None):
+                look = lambda *l: patch.object(shelf, 'http_json', return_value=list(l))
+                with look(rel('v1.9.0'), rel('v1.10.0'), rel('v99.0.0', assets=()), rel('v98.0.0', prerelease=True), rel('v97.0.0', draft=True), rel('nightly')):
+                    new = shelf.newest_release()
+                    self.assertEqual((new['version'], new['newer']), ('1.10.0', True))      # 10 is more than 9; no file, drafts and tries do not count
+                with look(rel('v' + shelf.APP_VERSION)):
+                    self.assertFalse(shelf.newest_release()['newer'])
+                self.assertEqual(shelf.download_release(new, tempfile.mkdtemp(dir=tmp)).read_bytes(), data)
+                for change in (dict(sha='0' * 64), dict(sha=''), dict(size=5), dict(url='https://example.com/' + name)):
+                    with self.assertRaises(ValueError):
+                        shelf.download_release(new | change, tempfile.mkdtemp(dir=tmp))
+            web.shutdown(); web.server_close()
+
+
 class ChannelTests(unittest.TestCase):
     def test_channel_picture_comes_from_the_channel_the_folder_is_named_after(self):
         v = lambda gid, group, by, vid: dict(kind='content', gid=gid, group=group, by=by, url='https://youtu.be/' + vid if vid else '')

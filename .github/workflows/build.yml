@@ -1,4 +1,4 @@
-# Runs only when started by hand on a release tag: gh workflow run Installers --ref v1.3.0
+# Runs only when started by hand on a release tag: gh workflow run Installers --ref v1.4.0
 # It makes and tries the Windows, Intel Mac and Linux files. The Apple chip Mac file comes from installer/mac.command on a Mac.
 name: Installers
 on:
@@ -51,6 +51,9 @@ jobs:
       - name: Linux archive
         if: runner.os == 'Linux'
         run: mkdir -p out && tar -czf "out/$FILE" -C dist HEC
+      - name: Update it like a user
+        shell: bash
+        run: python installer/update_smoke.py "out/$FILE"
       - if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         run: |

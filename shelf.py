@@ -14,6 +14,7 @@ renamed, moved or written.
 import gzip
 import sqlite3
 import os, re, sys, json, time, ctypes, shutil, hashlib, difflib, datetime, threading
+import platform, tarfile, tempfile
 import subprocess, unicodedata, webbrowser, base64
 import urllib.request, urllib.parse, urllib.error
 from collections import Counter
@@ -26,7 +27,7 @@ ROOT = Path(sys._MEIPASS) if INSTALLED else Path(__file__).resolve().parent
 NAME = 'Home Entertainment Center'
 # An installed copy keeps your lists outside the program folder, so an update or a removal never touches them.
 OS = 'win' if os.name == 'nt' else 'mac' if sys.platform == 'darwin' else 'linux'
-APP_VERSION = '1.3.0'   # the version people see in Settings; a release tag must carry the same number
+APP_VERSION = '1.4.0'   # the version people see in Settings; a release tag must carry the same number
 
 
 def data_folder():
@@ -2214,6 +2215,7 @@ class App:
         self.errors = {}
         self.excel = ''
         self.stopping = False
+        self.update, self.ready = {}, None   # an update that is running, and what it hands over at the end
         self.stop_scan = self.stop_reading = self.stop_details = False
         self.kept = {}   # when a scan last carried marks over to renamed or replaced files
         self.checked = threading.Event()
@@ -2351,7 +2353,7 @@ class App:
     def state(self):
         with LOCK:
             films, videos, groups = library()
-            return dict(server=True, api=9, os=OS, inverted=inverted_pointer(), release=APP_VERSION, kept=self.kept, missing=missing_files(), generated=now(), version=self.version, movies=films, videos=videos, groups=groups,
+            return dict(server=True, api=9, os=OS, inverted=inverted_pointer(), release=APP_VERSION, installed=INSTALLED, started=STARTED, kept=self.kept, missing=missing_files(), generated=now(), version=self.version, movies=films, videos=videos, groups=groups,
                         media=self.media, ffmpeg=have_ffmpeg(), unread=unread(), checked=self.checked.is_set(),
                         sources=self.sources(), lists=read('lists.json', {'films': {}, 'wishes': []}),
                         keys=key_status(),
@@ -2362,7 +2364,47 @@ class App:
 
     def status(self):
         return dict(folder=str(P.resolve()), version=self.version, checked=self.checked.is_set(), job=self.job, media=self.media,
-                    sources=self.sources(), excel=self.excel, moving=self.moving, cjob=self.cjob)
+                    sources=self.sources(), excel=self.excel, moving=self.moving, cjob=self.cjob,
+                    update=self.update, started=STARTED)
+
+    def busy(self):
+        return bool(self.scanning or self.job['running'] or self.media['running'] or self.moving['running'] or self.cjob.get('running'))
+
+    def run_update(self, shutdown):
+        """Download, check and install the newest version, then open it. `shutdown` ends the server."""
+        if not INSTALLED:
+            raise ValueError('This copy runs from its source folder. Get the new version with Git.')
+        if self.update.get('running'):
+            return
+        if self.busy():
+            raise ValueError('Something is still running, such as a scan or a move. Update when it is done.')
+        self.stop_update = False
+        self.update = dict(running=True, step='Looking for the new version', done=0, total=0)
+
+        def work():
+            folder = None
+            try:
+                place = program_place()
+                rel = newest_release()
+                if not rel['newer']:
+                    raise ValueError('You already have the newest version.')
+                self.update.update(step='Downloading', version=rel['version'], total=rel['size'])
+                folder = tempfile.mkdtemp(prefix='hec-update-')
+                file = download_release(rel, folder, lambda n: self.update.update(done=n), lambda: self.stop_update or self.stopping)
+                self.update.update(step='Installing')
+                self.ready = dict(file=str(file)) if OS == 'win' else dict(place=str(place), fresh=str(unpack_release(file, place, folder)))
+                if self.busy():
+                    raise ValueError('Something started in the meantime. Update when it is done.')
+                self.update.update(step='Restarting')
+                self.stopping = True
+                time.sleep(1.5)   # let the page see this step
+                shutdown()
+            except (OSError, ValueError, subprocess.SubprocessError, StopIteration, tarfile.TarError) as e:
+                self.ready = None
+                self.update = dict(running=False, error=str(e) if isinstance(e, ValueError) else 'The update did not work. Nothing was changed. ' + str(e)[:160])
+                if folder:
+                    shutil.rmtree(folder, ignore_errors=True)
+        threading.Thread(target=work, daemon=True).start()
 
     def run_comments(self, row_id, full=False):
         if self.cjob.get('running'):
@@ -2962,6 +3004,13 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 open_path(target)
             return
+        if path == '/api/update/check':
+            return {k: v for k, v in newest_release().items() if k in ('version', 'notes', 'size', 'newer')}
+        if path == '/api/update/run':
+            return app.run_update(self.server.shutdown)
+        if path == '/api/update/stop':
+            app.stop_update = True
+            return
         if path == '/api/quit':
             app.stopping = True
             threading.Timer(.4, self.server.shutdown).start()
@@ -2972,6 +3021,112 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     # Windows lets two programs share a port when address reuse is on, so a second copy would mix with the first.
     allow_reuse_address = OS != 'win'   # elsewhere it only skips the wait after a restart
+
+
+# ---------- updates ----------
+# GitHub holds every version. The app asks it which is newest for this system, and on a click downloads that file, checks it
+# against the fingerprint GitHub gives for it, closes, puts it in place and opens again. Lists and posters live elsewhere and are not touched.
+
+RELEASES = os.environ.get('HEC_RELEASES', 'https://api.github.com/repos/infernalzeus/Home-Entertainment-Center/releases?per_page=30')
+FILES_AT = os.environ.get('HEC_RELEASE_FILES', 'https://github.com/infernalzeus/Home-Entertainment-Center/releases/download/')
+STARTED = f'{os.getpid()}-{time.time():.0f}'   # changes with every start, so an open page notices that a new copy answers
+
+
+def release_file():
+    if OS == 'win':
+        return 'Home-Entertainment-Center-Setup.exe'
+    if OS == 'linux':
+        return 'Home-Entertainment-Center-Linux.tar.gz'
+    return f"Home-Entertainment-Center-Mac-{'Apple-chip' if platform.machine() == 'arm64' else 'Intel'}.dmg"
+
+
+def newest_release():
+    """The newest version that has a file for this system: version, notes, url, size, sha."""
+    number, best = lambda v: tuple(map(int, v.split('.'))), None
+    for r in http_json(RELEASES):
+        tag = re.fullmatch(r'v(\d+(?:\.\d+)+)', r.get('tag_name') or '')
+        f = next((a for a in r.get('assets', []) if a.get('name') == release_file()), None)
+        if tag and f and not r.get('draft') and not r.get('prerelease') and (not best or number(tag[1]) > number(best['version'])):
+            best = dict(version=tag[1], notes=(r.get('body') or '')[:4000], url=f['browser_download_url'], size=f['size'], sha=(f.get('digest') or '').removeprefix('sha256:'))
+    if not best:
+        raise ValueError('GitHub has no version for this system.')
+    return best | dict(newer=number(best['version']) > number(APP_VERSION))
+
+
+def program_place():
+    """What an update replaces: the program folder (Linux) or the app itself (Mac). Raises when it cannot be replaced."""
+    exe = Path(sys.executable).resolve()
+    place = exe.parents[2] if OS == 'mac' else exe.parent
+    if OS == 'mac' and (place.suffix != '.app' or 'AppTranslocation' in str(place) or str(place).startswith('/Volumes/')):
+        raise ValueError('Drag Home Entertainment Center into Applications first, open it from there, then update.')
+    if OS != 'win' and not os.access(place.parent, os.W_OK):
+        raise ValueError(f'This copy cannot replace itself in {place.parent}. Download the new version from the web page instead.')
+    return place
+
+
+def download_release(rel, folder, progress=lambda done: None, stop=lambda: False):
+    """Fetch the file and make sure it is the very one GitHub lists."""
+    if not rel['url'].startswith(FILES_AT) or not re.fullmatch('[0-9a-f]{64}', rel['sha']):
+        raise ValueError('GitHub gave no fingerprint for this file, so it is not installed. Use the web page instead.')
+    target, sha, done = Path(folder) / release_file(), hashlib.sha256(), 0
+    with urllib.request.urlopen(urllib.request.Request(rel['url'], headers={'User-Agent': 'HomeEntertainmentCenter/2'}), timeout=30) as r, open(target, 'wb') as f:
+        while block := r.read(1 << 18):
+            if stop():
+                raise ValueError('Update stopped. Nothing was changed.')
+            f.write(block)
+            sha.update(block)
+            done += len(block)
+            if done > rel['size']:
+                break
+            progress(done)
+    if done != rel['size'] or sha.hexdigest() != rel['sha']:
+        raise ValueError('The download did not arrive in one piece. Nothing was changed; try again.')
+    return target
+
+
+def unpack_release(file, place, folder):
+    """Mac and Linux: put the new program next to the old one, ready to swap. Returns its path."""
+    fresh = place.with_name(place.name + '.new')
+    shutil.rmtree(fresh, ignore_errors=True)
+    if OS == 'mac':
+        disk = Path(folder) / 'disk'
+        disk.mkdir()
+        subprocess.run(['hdiutil', 'attach', '-nobrowse', '-readonly', '-mountpoint', str(disk), str(file)], check=True, capture_output=True)
+        try:
+            subprocess.run(['ditto', str(next(disk.glob('*.app'))), str(fresh)], check=True, capture_output=True)
+        finally:
+            subprocess.run(['hdiutil', 'detach', '-force', str(disk)], capture_output=True)
+        subprocess.run(['codesign', '--verify', '--deep', str(fresh)], check=True, capture_output=True)
+        ok = fresh / 'Contents/MacOS/HEC'
+    else:
+        inner = Path(folder) / 'inner'
+        with tarfile.open(file) as t:
+            t.extractall(inner, filter='data')
+        shutil.move(str(inner / 'HEC'), str(fresh))
+        ok = fresh / 'HEC'
+    if not ok.is_file():
+        shutil.rmtree(fresh, ignore_errors=True)
+        raise ValueError('The new version is incomplete. Nothing was changed.')
+    return fresh
+
+
+def finish_update(ready):
+    """The very last thing this program does: hand over to the new version."""
+    env = {k: v for k, v in os.environ.items() if k != 'HEC_CHILD' and not k.startswith('_PYI')} | {'PYINSTALLER_RESET_ENVIRONMENT': '1'}
+    quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+    if OS == 'win':   # the installer waits for this program to end, keeps the folder you chose, and starts the new one
+        subprocess.Popen([ready['file'], '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/FORCECLOSEAPPLICATIONS', '/REOPEN'], creationflags=0x208, **quiet)   # detached, own group
+        return
+    place, fresh = Path(ready['place']), Path(ready['fresh'])
+    old = place.with_name(place.name + '.old')
+    shutil.rmtree(old, ignore_errors=True)
+    place.rename(old)
+    try:
+        fresh.rename(place)
+    except OSError:
+        old.rename(place)
+    subprocess.Popen([str(place / ('Contents/MacOS/HEC' if OS == 'mac' else 'HEC')), '--no-browser'], start_new_session=True, **quiet)
+    shutil.rmtree(old, ignore_errors=True)
 
 
 def claim_port():
@@ -3000,8 +3155,7 @@ def rest(server, app, quiet=900):
     """The installed program has no window to close, so it ends by itself when no page has been open for 15 minutes and no work is running."""
     while not app.stopping:
         time.sleep(15)
-        busy = app.scanning or app.job['running'] or app.media['running'] or app.moving['running'] or app.cjob['running']
-        if busy:
+        if app.busy() or app.update.get('running'):
             Handler.last = time.monotonic()
         elif time.monotonic() - Handler.last > quiet:
             before = Handler.last
@@ -3025,6 +3179,8 @@ def serve():
     print('It shows your saved list. Drives are only scanned when you press Scan drives.')
     print('Keep this window open while you use it. Close it to stop.')
     if INSTALLED:
+        for d in Path(tempfile.gettempdir()).glob('hec-update-*'):   # what the last update downloaded
+            shutil.rmtree(d, ignore_errors=True)
         threading.Thread(target=rest, args=(server, app), daemon=True).start()
     if '--no-browser' not in sys.argv:
         webbrowser.open(url)
@@ -3037,6 +3193,9 @@ def serve():
             export(excel=False)
         except (OSError, ValueError) as e:
             print('offline copy:', e)
+    if app.ready:
+        server.server_close()
+        finish_update(app.ready)
 
 
 def main():

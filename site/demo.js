@@ -24,6 +24,7 @@
     enrich: () => { S.job.name = 'details'; run(S.job, 6, (i, j) => { j.current = S.movies[i * 4].title }).then(() => { S.job.message = 'Every invented title already has its poster and scores'; S.job.current = '' }) },
     gaps: () => { S.job.name = 'details'; S.job.mode = 'gaps'; run(S.job, 5, (i, j) => { j.current = S.movies[i * 5].title }, 500).then(() => { S.gaps.checked = new Date().toISOString().slice(0, 19); S.version++; S.job.mode = ''; S.job.message = 'Checked. The gaps here are invented too' }) },
     ideas: () => { S.job.name = 'details'; S.job.mode = 'ideas'; run(S.job, 5, (i, j) => { j.current = S.movies[i * 5].title }, 500).then(() => { S.ideas.checked = new Date().toISOString().slice(0, 19); S.version++; S.job.mode = ''; S.job.message = 'Checked. The suggestions here are invented too' }) },
+    'update/check': () => ({version: S.release, notes: '', size: 0, newer: false}),
     keys: b => b.test ? {ok: true, checked: true, keys: S.keys} : nope('The demo takes no keys. In the app you add your own free key here.'),
     comments: b => { let l = copy(said(b.id)); const all = l, q = (b.q || '').toLowerCase()
       if (q) l = l.filter(c => [c, ...c.reply_list].some(x => (x.text + x.author).toLowerCase().includes(q)))
