@@ -27,7 +27,7 @@ Lengths and thumbnails need [ffmpeg](https://ffmpeg.org/download.html) on your P
 - **Excel:** a copy of the whole list.
 
 ## Your data
-Everything stays on your computer in a folder called `Home Entertainment Center`, outside the program, so updates don't touch it: `%LOCALAPPDATA%` on Windows, `~/Library/Application Support` on a Mac, `~/.local/share` on Linux. HEC contacts TMDB, OMDb and YouTube only with the keys you add, and Google Fonts when you look at or choose another font.
+Everything stays on your computer in a folder called `Home Entertainment Center`, outside the program, so updates don't touch it: `%LOCALAPPDATA%` on Windows, `~/Library/Application Support` on a Mac, `~/.local/share` on Linux. HEC contacts TMDB, OMDb and YouTube only with the keys you add, Google Fonts when you look at or choose another font, and GitHub at most once a day to see if there is a newer version (you can switch that off at the bottom of Settings).
 
 ## From source
 `pip install -r requirements.txt`, Python 3.12 or newer, then `python shelf.py --serve` (or `Browse.cmd` on Windows). Data then goes into `private/`, which Git ignores.
@@ -38,6 +38,9 @@ Everything stays on your computer in a folder called `Home Entertainment Center`
 | `test_review.py` | Tests: `python -m unittest test_review` |
 | `site/` | The web page, and the data and stand-in server of the demo. `python site/build.py` writes `docs/` |
 | `docs/` | What GitHub Pages shows |
-| `installer/` | Makes the downloads. Nothing is built by itself: `gh workflow run Installers --ref v1.2.3` makes the Windows, Intel Mac and Linux files, and `mac.command`, double-clicked on a Mac, makes the file for that Mac |
+| `installer/` | Makes the downloads. Nothing is built by itself: `gh workflow run Installers --ref v1.4.0` makes the Windows, Intel Mac and Linux files, and `mac.command`, double-clicked on a Mac, makes the file for that Mac |
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. The Oxanium font is under the SIL Open Font License (`fonts/OFL.txt`).
+## Licence
+[MIT](LICENSE): use it, change it and share it, as long as the notice stays with it. The Oxanium font has its own, the SIL Open Font License (`fonts/OFL.txt`).
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
