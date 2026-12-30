@@ -33,14 +33,25 @@ Type: files; Name: "{autodesktop}\HEC.lnk"
 [Files]
 Source: "..\dist\HEC\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 [Icons]
-Name: "{autoprograms}\Home Entertainment Center"; Filename: "{app}\HEC.exe"
+Name: "{autoprograms}\Home Entertainment Center"; Filename: "{app}\HEC.exe"; Check: Menu
 Name: "{autodesktop}\Home Entertainment Center"; Filename: "{app}\HEC.exe"; Tasks: desktop
 [Run]
 Filename: "{app}\HEC.exe"; Description: "Open Home Entertainment Center now"; Flags: nowait postinstall skipifsilent
 ; an update started inside the app: open the new version again; the page that is still open finds it
 Filename: "{app}\HEC.exe"; Parameters: "--no-browser"; Flags: nowait; Check: Reopen
+; shortcuts made later, in Settings
+[UninstallDelete]
+Type: files; Name: "{autodesktop}\Home Entertainment Center.lnk"
+Type: files; Name: "{autoprograms}\Home Entertainment Center.lnk"
+Type: files; Name: "{userstartup}\Home Entertainment Center.lnk"
 [Code]
 function Reopen: Boolean;
 begin
   Result := Pos('/REOPEN', Uppercase(GetCmdTail)) > 0;
+end;
+
+// an update from inside the app does not bring back a Start menu entry that was taken away
+function Menu: Boolean;
+begin
+  Result := not Reopen or FileExists(ExpandConstant('{autoprograms}\Home Entertainment Center.lnk'));
 end;

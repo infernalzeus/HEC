@@ -391,6 +391,23 @@ class UpdateTests(unittest.TestCase):
             web.shutdown(); web.server_close()
 
 
+class ShortcutTests(unittest.TestCase):
+    @unittest.skipUnless(shelf.OS == 'win', 'the others are tried by installer/update_smoke.py')
+    def test_shortcuts_are_found_made_once_and_only_ours_are_removed(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict('os.environ', HEC_SHORTCUTS=tmp):
+            on = lambda: {x['key']: x['on'] for x in shelf.shortcuts()}
+            self.assertEqual(on(), dict(desktop=False, menu=False, startup=False))
+            shelf.set_shortcut('desktop', True); made = shelf.shortcut_file('desktop')
+            self.assertEqual(on(), dict(desktop=True, menu=False, startup=False))
+            made.rename(made.with_name('My own name.lnk')); shelf.set_shortcut('desktop', True)
+            other = made.with_name('Something else.lnk'); other.write_bytes(b'another program')
+            self.assertEqual(sorted(x.name for x in made.parent.iterdir()), ['My own name.lnk', 'Something else.lnk'])
+            shelf.set_shortcut('desktop', False)
+            self.assertEqual([x.name for x in made.parent.iterdir()], ['Something else.lnk'])
+            with self.assertRaises(ValueError):
+                shelf.set_shortcut('../elsewhere', True)
+
+
 class ChannelTests(unittest.TestCase):
     def test_channel_picture_comes_from_the_channel_the_folder_is_named_after(self):
         v = lambda gid, group, by, vid: dict(kind='content', gid=gid, group=group, by=by, url='https://youtu.be/' + vid if vid else '')

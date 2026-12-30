@@ -2,6 +2,12 @@
 
 Every version that people could download, newest first. The web page and the release notes are made from this file.
 
+## 1.5.0 (30 December 2026)
+
+- **Shortcuts in Settings**, under Files & backup: add or remove the desktop and Start menu shortcut, or let the app open when the computer starts. It shows which ones you already have.
+- **Linux** can add itself to the app menu and the desktop, with its icon.
+- **Open source:** the code is now under the MIT licence.
+
 ## 1.4.0 (29 December 2026)
 
 The app now updates itself.

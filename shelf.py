@@ -27,7 +27,7 @@ ROOT = Path(sys._MEIPASS) if INSTALLED else Path(__file__).resolve().parent
 NAME = 'Home Entertainment Center'
 # An installed copy keeps your lists outside the program folder, so an update or a removal never touches them.
 OS = 'win' if os.name == 'nt' else 'mac' if sys.platform == 'darwin' else 'linux'
-APP_VERSION = '1.4.0'   # the version people see in Settings; a release tag must carry the same number
+APP_VERSION = '1.5.0'   # the version people see in Settings; a release tag must carry the same number
 
 
 def data_folder():
@@ -2775,6 +2775,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, self.app.state())
             if url.path == '/api/status':
                 return self.send(200, self.app.status())
+            if url.path == '/api/shortcuts':
+                return self.send(200, shortcuts())
             if url.path == '/api/storage':
                 return self.send(200, storage())
             if url.path == '/api/drives':
@@ -3004,6 +3006,9 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 open_path(target)
             return
+        if path == '/api/shortcuts':
+            set_shortcut(str(body.get('key')), bool(body.get('on')))
+            return shortcuts()
         if path == '/api/update/check':
             return {k: v for k, v in newest_release().items() if k in ('version', 'notes', 'size', 'newer')}
         if path == '/api/update/run':
@@ -3021,6 +3026,111 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     # Windows lets two programs share a port when address reuse is on, so a second copy would mix with the first.
     allow_reuse_address = OS != 'win'   # elsewhere it only skips the wait after a restart
+
+
+# ---------- shortcuts ----------
+# Desktop, Start menu and "open when the computer starts". Nothing is made unless somebody asks for it in Settings or in the installer.
+
+def shortcut_folder(key):
+    """Where this system keeps that kind of shortcut, or None when it has no such thing."""
+    if os.environ.get('HEC_SHORTCUTS'):   # tests only: stand-in folders
+        return Path(os.environ['HEC_SHORTCUTS']) / key
+    if OS == 'win':
+        import uuid
+        known = dict(desktop='B4BFCC3A-DB2C-424C-B029-7FE99A87C641', menu='A77F5D77-2E2B-44C3-A6A2-ABA601054A51', startup='B97D20BB-F46A-4C97-BA10-5E3608430854')[key]
+        out = ctypes.c_wchar_p()   # asked by number, because OneDrive can move the desktop
+        if ctypes.windll.shell32.SHGetKnownFolderPath(uuid.UUID(known).bytes_le, 0, None, ctypes.byref(out)):
+            return None
+        try:
+            return Path(out.value)
+        finally:
+            ctypes.windll.ole32.CoTaskMemFree(out)
+    if OS == 'mac':   # the app itself sits in Applications, so there is no menu to add
+        return dict(desktop=Path.home() / 'Desktop', startup=Path.home() / 'Library/LaunchAgents').get(key)
+    if key == 'desktop':
+        try:
+            return Path(subprocess.run(['xdg-user-dir', 'DESKTOP'], capture_output=True, text=True, check=True).stdout.strip())
+        except (OSError, subprocess.SubprocessError):
+            return Path.home() / 'Desktop'
+    return Path.home() / ('.local/share/applications' if key == 'menu' else '.config/autostart')
+
+
+def shortcut_target():
+    if not INSTALLED:
+        return ROOT / 'Browse.cmd' if OS == 'win' else None
+    exe = Path(sys.executable).resolve()
+    return exe.parents[2] if OS == 'mac' else exe
+
+
+def shortcut_file(key):
+    name = renamed(NAME)
+    if OS == 'win':
+        return shortcut_folder(key) / f'{name}.lnk'
+    if OS == 'mac':
+        return shortcut_folder(key) / (f'{name}.app' if key == 'desktop' else 'io.github.infernalzeus.hec.plist')
+    return shortcut_folder(key) / 'home-entertainment-center.desktop'
+
+
+def find_shortcuts(key):
+    """The shortcuts of that kind that open this copy, also when somebody gave them another name."""
+    folder, target = shortcut_folder(key), shortcut_target()
+    if not folder or not target or not folder.is_dir():
+        return []
+    if OS == 'mac' and key == 'desktop':
+        return [f for f in [shortcut_file(key)] if f.is_symlink() and f.resolve() == target]
+    kind = dict(win='*.lnk', mac='io.github.infernalzeus.hec.plist', linux='*.desktop')[OS]
+    # a Windows shortcut holds the path in the PC's own letters or in UTF-16; on a shared drive it starts with the share's name instead of the letter
+    rest_ = str(target)[len(target.anchor):].lower()
+    marks = [rest_.encode('utf-16-le'), rest_.encode('mbcs', 'replace')] if OS == 'win' else [str(target).encode()]
+    out = []
+    for f in folder.glob(kind):
+        try:
+            data = f.read_bytes()
+        except OSError:
+            continue
+        if any(m in (data.lower() if OS == 'win' else data) for m in marks):
+            out.append(f)
+    return out
+
+
+def shortcuts():
+    """For Settings: each kind this system has, and whether it is there already."""
+    if not shortcut_target():
+        return []
+    names = dict(desktop='Desktop', menu='Start menu' if OS == 'win' else 'App menu', startup='Open when the computer starts')
+    return [dict(key=k, name=n, on=bool(find_shortcuts(k))) for k, n in names.items() if shortcut_folder(k)]
+
+
+def set_shortcut(key, on):
+    if key not in ('desktop', 'menu', 'startup') or not shortcut_target() or not shortcut_folder(key):
+        raise ValueError('This system has no such shortcut.')
+    if not on:
+        for f in find_shortcuts(key):   # only ones that open this copy
+            f.unlink()
+        return
+    if find_shortcuts(key):
+        return
+    target, f = shortcut_target(), shortcut_file(key)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    if OS == 'win':
+        icon = str(target) if INSTALLED else str(next((i for i in (ROOT / '_local/brand.ico', ROOT / 'installer/HEC.ico') if i.exists()), ''))
+        script = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:HEC_LNK); $s.TargetPath=$env:HEC_TARGET; $s.WorkingDirectory=$env:HEC_DIR;"
+                  "if($env:HEC_ICON){$s.IconLocation=$env:HEC_ICON+',0'}; $s.WindowStyle=[int]$env:HEC_STYLE; $s.Save()")
+        env = dict(os.environ, HEC_LNK=str(f), HEC_TARGET=str(target), HEC_DIR=str(target.parent), HEC_ICON=icon, HEC_STYLE='1' if INSTALLED else '7')   # from source: its black window starts minimised
+        r = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', script], env=env, capture_output=True, creationflags=QUIET, timeout=60)
+        if r.returncode or not f.exists():
+            raise ValueError('Windows did not allow the shortcut.')
+    elif OS == 'mac' and key == 'desktop':
+        if f.is_symlink():
+            f.unlink()
+        f.symlink_to(target)
+    elif OS == 'mac':
+        import plistlib
+        f.write_bytes(plistlib.dumps(dict(Label='io.github.infernalzeus.hec', ProgramArguments=['/usr/bin/open', '-a', str(target)], RunAtLoad=True)))
+    else:
+        quoted = re.sub(r'(["`$\\\\])', r'\\\1', str(target))
+        f.write_text(f'[Desktop Entry]\nType=Application\nName={renamed(NAME)}\nExec="{quoted}"\nIcon={ROOT / "icon.svg"}\nCategories=AudioVideo;\nTerminal=false\n', 'utf8')
+        f.chmod(0o755)
 
 
 # ---------- updates ----------
@@ -3115,7 +3225,8 @@ def finish_update(ready):
     env = {k: v for k, v in os.environ.items() if k != 'HEC_CHILD' and not k.startswith('_PYI')} | {'PYINSTALLER_RESET_ENVIRONMENT': '1'}
     quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
     if OS == 'win':   # the installer waits for this program to end, keeps the folder you chose, and starts the new one
-        subprocess.Popen([ready['file'], '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/FORCECLOSEAPPLICATIONS', '/REOPEN'], creationflags=0x208, **quiet)   # detached, own group
+        subprocess.Popen([ready['file'], '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/FORCECLOSEAPPLICATIONS', '/REOPEN',
+                          '/MERGETASKS=' + ('desktop' if find_shortcuts('desktop') else '!desktop')], creationflags=0x208, **quiet)   # detached, own group
         return
     place, fresh = Path(ready['place']), Path(ready['fresh'])
     old = place.with_name(place.name + '.old')

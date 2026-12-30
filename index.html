@@ -544,6 +544,7 @@ details>summary{cursor:var(--hand,pointer);width:fit-content;color:var(--muted);
 .font .fname{font-size:12px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}.font .fname b{color:var(--ok)}
 .dbody .look-h{margin:16px 0 6px;font:700 12px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}.dbody .look-h:first-child{margin-top:2px}
 .look-list{display:grid;gap:4px}
+.cuts>div{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid #ffffff12}.cuts>strong+div{border:0}.cuts span{margin-right:auto}.cuts em{display:inline-flex;align-items:center;gap:5px;color:var(--ok);font:600 13px var(--display)}.cuts em svg{width:15px;height:15px}.cuts .btn{min-width:86px;justify-content:center}
 .corners{display:grid;grid-template-columns:1fr 1fr;gap:8px}.corner{display:flex;align-items:center;gap:14px;padding:12px;text-align:left;background:#ffffff08;box-shadow:inset 0 0 0 1px #ffffff14;border-radius:1px}.corner.soft{border-radius:10px}.corner:hover{background:#ffffff10}.corner.on{background:color-mix(in srgb,var(--acc) 16%,#ffffff08);box-shadow:inset 0 0 0 1.5px var(--acc2)}
 .corner i{display:grid;gap:5px}.corner u{width:62px;height:16px;border-radius:1px;background:var(--steel);box-shadow:inset 0 1px 0 #ffffff59,inset 0 0 0 1px #ffffff29}.corner u:first-child{background:var(--glass);box-shadow:var(--rim)}.corner.soft u{border-radius:7px}.corner span{display:grid;gap:2px}.corner b{font:700 15px var(--display)}.corner small{color:var(--dim)}
 .look-row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0 12px;padding:6px 10px;border-radius:var(--sq,10px);background:#ffffff08;text-align:left;width:100%}
@@ -2663,7 +2664,10 @@ function detailsTab() {
       <li><span>Each file's <b>length</b> is compared with the film's, to catch wrong matches. Shorter and longer files are both listed; a different cut is the usual reason.</span></li></ol>
       <button class="btn sm ghost" data-enrich="refresh" ${keys.tmdb.set && !job.running ? '' : 'disabled'}>${ic('refresh')} Look everything up again</button></details>`
 }
+let cuts = []   // desktop, Start menu, start-up: which this system has and which are there
+const shortcutBox = () => cuts.length ? `<div class="box cuts"><strong>Shortcuts</strong>${cuts.map(c => `<div><span>${esc(c.name)}</span>${c.on ? `<em>${ic('check')} ${c.key === 'startup' ? 'On' : 'Added'}</em>` : ''}<button class="btn sm ${c.on ? 'ghost' : ''}" data-cut="${c.key}" data-on="${c.on ? '' : 1}">${c.key === 'startup' ? c.on ? 'Turn off' : 'Turn on' : c.on ? 'Remove' : 'Add'}</button></div>`).join('')}</div>` : ''
 async function loadStore() {
+  try { cuts = await api('shortcuts') } catch { cuts = [] }
   try { store = await api('storage') } catch { store = null }
   const d = $('#drawer'); while (fading) await new Promise(r => setTimeout(r, 40))
   await Promise.all([d, $('.dbody', d || document)].flatMap(x => x?.getAnimations() || []).map(a => a.finished.catch(() => {})))   // let the fade finish first
@@ -2680,7 +2684,7 @@ function storeBox() {
 }
 function dataTab() {
   const line = (name, what, btns) => `<div class="fileline"><b>${name}</b><span>${what}</span><div>${btns}</div></div>`, files = [...all.movies, ...all.videos]
-  return storeBox() + `<div class="box"><strong>Copies you can make</strong>
+  return shortcutBox() + storeBox() + `<div class="box"><strong>Copies you can make</strong>
       ${SERVER ? line('Excel', 'All titles with your marks and ratings', `<button class="btn sm" data-action="excel">${ic('sheet')} Update</button>`) + (excel ? `<p class="bad-text">${esc(excel)}</p>` : '') : ''}
       ${line('Lists', 'Your ratings, marks and notes', `<button class="btn sm" data-action="save-lists">${ic('down')} Save</button><button class="btn sm ghost" data-action="import" title="Open a saved lists file or catalogue file">${ic('up')} Import</button>`)}
       ${line('Catalogue', 'Titles and details, no videos', `<button class="btn sm" data-action="save-catalog">${ic('down')} Save</button>`)}</div>
@@ -2896,6 +2900,7 @@ document.addEventListener('click', async e => {
   if (d.wishfor) { lists.wishes.push(d.wishfor); saveLists(); toast('Added to wishlist'); $$(`[data-wishfor="${CSS.escape(d.wishfor)}"]`).forEach(b => { b.outerHTML = '<span>On your wishlist</span>' }); return }
   if (d.copytext) { navigator.clipboard.writeText(d.copytext).then(() => toast('Copied: ' + d.copytext), () => toast('The browser did not allow copying', true)); return }
   if (d.gaptab) { gapTab = d.gaptab; return fadeTo(render, () => $$('#view .gapset, #view .gapsets>.note')) }
+  if (d.cut) { t.disabled = true; try { cuts = await api('shortcuts', {key: d.cut, on: !!d.on}); toast(d.cut === 'startup' ? d.on ? 'It opens when the computer starts' : 'It no longer opens by itself' : d.on ? 'Shortcut added' : 'Shortcut removed') } catch (e) { toast(e.message, true) } const b = $('.dbody'), y = b.scrollTop; renderDrawer(); $('.dbody').scrollTop = y; return }
   if (d.corners) { localStorage.hecCorners = d.corners; setCorners(); const b = $('.dbody'), y = b.scrollTop; renderDrawer(); $('.dbody').scrollTop = y; return }
   if (d.pointer) { localStorage.hecPointer = d.pointer; setPointer(); const b = $('.dbody'), y = b.scrollTop; renderDrawer(); $('.dbody').scrollTop = y; return }
   if (d.ideatab) { ideaTab = d.ideatab; return fadeTo(render, () => $$('#view .ideas')) }

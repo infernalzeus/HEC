@@ -1,4 +1,4 @@
-# Runs only when started by hand on a release tag: gh workflow run Installers --ref v1.4.0
+# Runs only when started by hand on a release tag: gh workflow run Installers --ref v1.5.0
 # It makes and tries the Windows, Intel Mac and Linux files. The Apple chip Mac file comes from installer/mac.command on a Mac.
 name: Installers
 on:

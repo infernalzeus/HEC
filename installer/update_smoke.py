@@ -17,6 +17,8 @@ shutil.copy(file, home / file.name)
 asset = dict(name=file.name, size=file.stat().st_size, browser_download_url=site + file.name, digest='sha256:' + hashlib.sha256(file.read_bytes()).hexdigest())
 (home / 'releases.json').write_text(json.dumps([dict(tag_name='v99.0.0', draft=False, prerelease=False, body='- a test', assets=[asset])]))
 env = dict(os.environ, HEC_PRIVATE=str(home / 'private'), HEC_RELEASES=site + 'releases.json', HEC_RELEASE_FILES=site)
+if not os.environ.get('CI'):   # on somebody's own computer: stand-in folders, never the real desktop
+    env['HEC_SHORTCUTS'] = str(home / 'shortcuts')
 if os.name == 'nt':
     subprocess.run([str(file), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', f'/DIR={home / "HEC"}'], check=True, env=env)
     exe = home / 'HEC/HEC.exe'
@@ -56,11 +58,23 @@ def wait(test, seconds):
 subprocess.Popen([str(exe), '--no-browser'], env=env)
 first = wait(lambda s: str(home) in s['folder'], 60)['started']
 call('lists', dict(films={'0123456789abcdef0123': {'rating': '88'}}, wishes=[]))
+cuts = lambda s: {x['key']: x['on'] for x in s}
+if os.name == 'nt' and os.environ.get('CI'):
+    assert cuts(call('shortcuts'))['desktop'], 'the installer made no desktop shortcut, or the app does not see it'
+for k in cuts(call('shortcuts')):
+    for on in (True, False):
+        assert cuts(call('shortcuts', dict(key=k, on=on)))[k] is on, (k, on)
+call('shortcuts', dict(key='startup', on=True))
+print('shortcuts before the update:', cuts(call('shortcuts')))
 print('offered:', call('update/check', {}))
 call('update/run', {})
 s = wait(lambda s: s['started'] != first or s['update'].get('error'), 120)
 if s['started'] == first:
     raise SystemExit('the update stopped: ' + s['update']['error'])
 assert call('state')['lists']['films']['0123456789abcdef0123']['rating'] == '88', 'the rating is gone'
+after = cuts(call('shortcuts'))
+print('shortcuts after the update:', after)
+assert after == {k: k == 'startup' for k in after}, 'the update brought back or lost a shortcut'
+call('shortcuts', dict(key='startup', on=False))
 print('updated, open again, rating kept')
 call('quit', {})

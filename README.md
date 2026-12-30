@@ -38,7 +38,7 @@ Everything stays on your computer in a folder called `Home Entertainment Center`
 | `test_review.py` | Tests: `python -m unittest test_review` |
 | `site/` | The web page, and the data and stand-in server of the demo. `python site/build.py` writes `docs/` |
 | `docs/` | What GitHub Pages shows |
-| `installer/` | Makes the downloads. Nothing is built by itself: `gh workflow run Installers --ref v1.4.0` makes the Windows, Intel Mac and Linux files, and `mac.command`, double-clicked on a Mac, makes the file for that Mac |
+| `installer/` | Makes the downloads. Nothing is built by itself: `gh workflow run Installers --ref v1.5.0` makes the Windows, Intel Mac and Linux files, and `mac.command`, double-clicked on a Mac, makes the file for that Mac |
 
 ## Licence
 [MIT](LICENSE): use it, change it and share it, as long as the notice stays with it. The Oxanium font has its own, the SIL Open Font License (`fonts/OFL.txt`).
